@@ -15,9 +15,11 @@ import {
   setHand,
   setTeeth,
   settle,
+  tidy,
   toMachine,
   totalTeeth,
   trainTo,
+  type Bench,
 } from './bench';
 import { judge, unevenError, type Job } from './score';
 
@@ -59,6 +61,30 @@ describe('building', () => {
     c = addMesh(c, ROOT, 1, 60);
     c = settle(c, 2, arborOf(c, 1)!.bearing);
     expect(collisions(c)).toEqual([]);
+  });
+
+  it('tidies a tangle, but never swaps a clear layout for one that clashes', () => {
+    // Ten wheels packed evenly round a big one, which no random order finds again.
+    const full: Bench = {
+      ...emptyBench(36),
+      arbors: Array.from({ length: 11 }, (_, i) =>
+        i
+          ? {
+              id: i,
+              from: { arbor: ROOT, layer: 0 },
+              bearing: (i * Math.PI) / 5,
+              wheels: [{ layer: 0, teeth: 12 }],
+            }
+          : emptyBench(36).arbors[0]!,
+      ),
+      nextId: 11,
+    };
+    expect(collisions(full)).toEqual([]);
+    expect(collisions(tidy(full))).toEqual([]);
+    const tangle = addMesh(addMesh(emptyBench(20), ROOT, 0, 40), ROOT, 0, 40);
+    tangle.arbors[2] = { ...tangle.arbors[2]!, bearing: tangle.arbors[1]!.bearing };
+    expect(collisions(tangle).length).toBeGreaterThan(0);
+    expect(collisions(tidy(tangle))).toEqual([]);
   });
 
   it('removes what a removed wheel was driving, and its hands', () => {

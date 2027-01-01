@@ -199,19 +199,21 @@ function settleAll(b: Bench): Bench {
 
 /**
  * Lays the whole bench out again from scratch, trying different arrangements until nothing
- * clashes. The same bench always gives the same layout.
+ * clashes. The same bench always gives the same layout. If every try clashes it keeps the best one,
+ * counting the layout it was given.
  */
 export function tidy(b: Bench, tries = 60): Bench {
   let best = b;
-  let fewest = collisions(b).length || Infinity;
+  let fewest = collisions(b).length;
   const random = mulberry32(totalTeeth(b) * 31 + b.arbors.length);
-  for (let t = 0; t < tries && fewest > 0; t++) {
+  for (let t = 0; t < tries; t++) {
     // Place the arbors one at a time, each from a random direction, around those already placed.
     let out: Bench = { ...b, arbors: [b.arbors[0]!] };
     for (const a of b.arbors.slice(1)) {
       out = settle({ ...out, arbors: [...out.arbors, a] }, a.id, random() * TAU);
     }
     const count = collisions(out).length;
+    if (!count) return out;
     if (count < fewest) [best, fewest] = [out, count];
   }
   return best;
