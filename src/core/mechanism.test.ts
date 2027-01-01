@@ -134,6 +134,59 @@ describe('an arm that carries something at its own centre', () => {
   });
 });
 
+describe('meshing wheels on two different arms', () => {
+  const planet = { ...at(20), carrier: 3 };
+  const base = (arbors: Machine['arbors'], mesh: [number, number]): Machine => ({
+    arbors,
+    wheels: [2, 4].map((arbor) => ({ arbor, teeth: 20, layer: 0 })),
+    meshes: [mesh],
+    input: 3,
+  });
+  const both = (arbors: Machine['arbors']): string[] =>
+    (
+      [
+        [0, 1],
+        [1, 0],
+      ] as [number, number][]
+    ).map((x) => toString(speedOf(base(arbors, x), 4)!));
+
+  it('ignores an arm that’s bolted down', () => {
+    const arbors = [
+      { ...at(0), fixed: true },
+      { ...at(-10), fixed: true },
+      { ...at(10), carrier: 1, fixed: true },
+      { ...at(0), carrier: 0 },
+      planet,
+    ];
+    expect(both(arbors)).toEqual(['2', '2']);
+  });
+
+  it('uses the arm that’s centred on the other wheel', () => {
+    // Arbor 1 isn't bolted down, but it meshes with a wheel that is, and that holds it still.
+    const m = (mesh: [number, number]): Machine => ({
+      arbors: [
+        { ...at(-30), fixed: true },
+        at(-10),
+        { ...at(10), carrier: 1, fixed: true },
+        at(0),
+        planet,
+      ],
+      wheels: [
+        { arbor: 2, teeth: 20, layer: 0 },
+        { arbor: 4, teeth: 20, layer: 0 },
+        { arbor: 0, teeth: 20, layer: 1 },
+        { arbor: 1, teeth: 20, layer: 1 },
+      ],
+      meshes: [mesh, [2, 3]],
+      input: 3,
+    });
+    expect([toString(speedOf(m([0, 1]), 4)!), toString(speedOf(m([1, 0]), 4)!)]).toEqual([
+      '2',
+      '2',
+    ]);
+  });
+});
+
 describe('a closed loop of wheels', () => {
   // Four equal wheels on a rhombus. Only some shapes let all four meshes line up.
   const loop = (angle: number): Machine => {
