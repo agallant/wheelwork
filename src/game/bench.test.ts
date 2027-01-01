@@ -81,8 +81,8 @@ describe('building', () => {
     };
     expect(collisions(full)).toEqual([]);
     expect(collisions(tidy(full))).toEqual([]);
-    const tangle = twoStage();
-    tangle.arbors[2] = { ...tangle.arbors[2]!, bearing: tangle.arbors[1]!.bearing + Math.PI };
+    const tangle = addMesh(addMesh(emptyBench(20), ROOT, 0, 40), ROOT, 0, 40);
+    tangle.arbors[2] = { ...tangle.arbors[2]!, bearing: tangle.arbors[1]!.bearing };
     expect(collisions(tangle).length).toBeGreaterThan(0);
     expect(collisions(tidy(tangle))).toEqual([]);
   });
