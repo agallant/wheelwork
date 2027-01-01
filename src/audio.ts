@@ -4,23 +4,36 @@ import { save } from './state';
 let context: AudioContext | null = null;
 let noise: AudioBuffer | null = null;
 
-/** Browsers only allow sound after a touch, so this runs from the first one. */
-function wake(): AudioContext | null {
-  if (!save.value.settings.sound) return null;
+let waking = false;
+
+/** Starts the sound, or starts it again. Browsers only allow that during a tap or a key press. */
+function wake(): void {
+  if (!save.value.settings.sound) return;
   try {
     context ??= new AudioContext();
   } catch {
-    return null;
+    return;
   }
   // Besides "suspended", iOS has an "interrupted" state for phone calls.
-  if (context.state !== 'running') void context.resume().catch(() => undefined);
-  return context;
+  if (context.state === 'running') return;
+  waking = true;
+  void context
+    .resume()
+    .catch(() => undefined)
+    .finally(() => (waking = false));
+}
+document.addEventListener('click', wake, true);
+document.addEventListener('keydown', wake, true);
+
+/** Where to play something, or null when it has to be silent. */
+function output(): AudioContext | null {
+  if (!context || !save.value.settings.sound || document.visibilityState === 'hidden') return null;
+  return context.state === 'running' || waking ? context : null;
 }
 
 document.addEventListener('visibilitychange', () => {
-  if (!context) return;
-  if (document.visibilityState === 'hidden') void context.suspend().catch(() => undefined);
-  else if (save.value.settings.sound) void context.resume().catch(() => undefined);
+  // The next tap starts it again.
+  if (document.visibilityState === 'hidden') void context?.suspend().catch(() => undefined);
 });
 
 interface Tone {
@@ -89,36 +102,36 @@ const buzz = (pattern: number | number[]): void => {
 
 export const sound = {
   tick(): void {
-    const ctx = wake();
+    const ctx = output();
     if (ctx) click(ctx, 3400, 0.16);
   },
   /** A wheel dropped on its arbor. Bigger wheels sound lower. */
   place(teeth: number): void {
     buzz(8);
-    const ctx = wake();
+    const ctx = output();
     if (!ctx) return;
     click(ctx, 2200, 0.4);
     tone(ctx, { freq: 2600 - Math.min(1900, teeth * 14), decay: 0.28, gain: 0.05 });
     tone(ctx, { freq: 4100 - Math.min(2600, teeth * 20), decay: 0.16, gain: 0.025 });
   },
   remove(): void {
-    const ctx = wake();
+    const ctx = output();
     if (ctx) click(ctx, 900, 0.5, 0, 0.06);
   },
   jam(): void {
     buzz([20, 40, 20]);
-    const ctx = wake();
+    const ctx = output();
     if (!ctx) return;
     click(ctx, 500, 0.7, 0, 0.12);
     tone(ctx, { freq: 130, decay: 0.3, gain: 0.12, type: 'sawtooth' });
   },
   star(n: number): void {
     buzz(15);
-    const ctx = wake();
+    const ctx = output();
     if (ctx) bell(ctx, [523.25, 659.25, 783.99][n] ?? 523.25, 0.16);
   },
   coins(): void {
-    const ctx = wake();
+    const ctx = output();
     if (!ctx) return;
     for (let i = 0; i < 5; i++) {
       tone(ctx, { freq: 3100 + ((i * 7) % 5) * 260, decay: 0.16, gain: 0.04, at: i * 0.06 });
@@ -126,7 +139,7 @@ export const sound = {
   },
   fail(): void {
     buzz(60);
-    const ctx = wake();
+    const ctx = output();
     if (ctx) bell(ctx, 196, 0.2);
   },
 };

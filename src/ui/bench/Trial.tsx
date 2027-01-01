@@ -39,6 +39,7 @@ export function Trial(props: Props) {
   const [elapsed, setElapsed] = useState(still ? end : 0);
   const [done, setDone] = useState(still);
   const turn = useRef(0);
+  const frame = useRef(0);
 
   useEffect(() => {
     if (done) {
@@ -49,7 +50,6 @@ export function Trial(props: Props) {
     const length = 2200 + Math.min(4200, Math.log10(1 + end) * 800);
     // Every second feels faster than the last, so a long-lived clock builds up speed.
     const bend = Math.log(end + 1) * 1.1 + 1.5;
-    let frame = 0;
     let start = 0;
     let lastTick = 0;
     const loop = (now: number): void => {
@@ -62,17 +62,22 @@ export function Trial(props: Props) {
         lastTick = now;
         sound.tick();
       }
-      if (k < 1) frame = requestAnimationFrame(loop);
+      if (k < 1) frame.current = requestAnimationFrame(loop);
       else setDone(true);
     };
-    frame = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(frame);
+    frame.current = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(frame.current);
   }, [done]);
 
   const skip = (): void => {
+    cancelAnimationFrame(frame.current);
     setElapsed(end);
     setDone(true);
   };
+  // Reduce Motion can be switched on halfway through.
+  useEffect(() => {
+    if (still && !done) skip();
+  }, [still]);
 
   const truth = turn.current;
   return (
@@ -80,7 +85,9 @@ export function Trial(props: Props) {
       <div class="trial-dials" data-count={commission.goals.length}>
         {result.goals.map((g) => {
           const face = commission.goals.find((c) => c.id === g.goal.id)!.face;
-          const out = (g.drift * elapsed) / g.goal.perTurn;
+          // A hand that's never right has nothing to do with the years: show how far it strays.
+          const gone = g.years === 0 && g.stray ? g.stray : g.drift * elapsed;
+          const out = gone / g.goal.perTurn;
           return (
             <figure key={g.goal.id}>
               <Dial

@@ -3,6 +3,7 @@ import type { ComponentChildren } from 'preact';
 import { Camera, type Ray } from '../gl/camera';
 import type { Vec3 } from '../gl/math';
 import { Renderer, type Part } from '../gl/renderer';
+import { reducedMotion } from './motion';
 
 /** What a screen gives the stage to show, and how it reacts to fingers. */
 export interface Show {
@@ -71,7 +72,7 @@ export function Stage({ onReady, show, label, pitch, fallback, insetBottom = 0 }
       if (renderer.resize()) dirty = true;
       camera.aspect = canvas.width / canvas.height;
       if (glide) {
-        const k = 1 - Math.exp(-dt * 9);
+        const k = reducedMotion.peek() ? 1 : 1 - Math.exp(-dt * 9);
         camera.target = camera.target.map((v, i) => v + (glide!.at[i]! - v) * k) as Vec3;
         camera.distance += (glide.distance - camera.distance) * k;
         const left = Math.hypot(...camera.target.map((v, i) => glide!.at[i]! - v));
@@ -91,7 +92,8 @@ export function Stage({ onReady, show, label, pitch, fallback, insetBottom = 0 }
       const clear = 1 - Math.min(0.6, inset.current / Math.max(1, canvas.clientHeight));
       const distance = camera.fitDistance(s.focus.radius) / Math.min(1, clear * 1.05);
       const at: Vec3 = [...s.focus.at];
-      if (instant) {
+      if (instant || reducedMotion.peek()) {
+        glide = null;
         camera.target = at;
         camera.distance = distance;
       } else {

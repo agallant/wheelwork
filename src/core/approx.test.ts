@@ -6,6 +6,7 @@ import {
   brocotStart,
   closestTrain,
   primeFactors,
+  shortlist,
   thriftiestTrain,
 } from './approx';
 
@@ -29,6 +30,21 @@ describe('Stern-Brocot search', () => {
       expect(s.hi.n).toBeGreaterThanOrEqual(LUNATIONS_PER_YEAR * s.hi.d);
       s = brocotNext(s, brocotMove(s, LUNATIONS_PER_YEAR)!);
     }
+  });
+
+  it('shortens a very long ladder without losing the closest or the easiest to make', () => {
+    // Ratios this near to one take thousands of tiny steps.
+    const target = 1 + 1 / 25772;
+    const all = bestFractions(target, 400000);
+    expect(all.length).toBeGreaterThan(5000);
+    const few = shortlist(all, target);
+    expect(few.length).toBeLessThanOrEqual(60);
+    expect(few.length).toBeGreaterThan(20);
+    expect(few.at(-1)).toEqual(all.at(-1));
+    const gaps = few.map((f) => Math.abs(f.n / f.d - target));
+    expect(gaps).toEqual([...gaps].sort((a, b) => b - a));
+    const short = bestFractions(Math.PI, 400);
+    expect(shortlist(short, Math.PI)).toEqual(short);
   });
 
   it('stops on an exact answer', () => {

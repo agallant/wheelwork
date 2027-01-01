@@ -1,5 +1,5 @@
 import type { ComponentChildren } from 'preact';
-import { useEffect, useRef } from 'preact/hooks';
+import { useLayoutEffect, useRef } from 'preact/hooks';
 import { Icon } from './icons';
 
 interface Props {
@@ -13,7 +13,8 @@ interface Props {
 /** A dialog over the current screen. The browser handles focus and the Escape key. */
 export function Sheet({ title, onClose, children, kind = '' }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
+  // It has to close before it leaves the page, or focus doesn't go back to where it was.
+  useLayoutEffect(() => {
     const d = ref.current!;
     d.showModal();
     return () => d.close();

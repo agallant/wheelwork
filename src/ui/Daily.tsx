@@ -7,7 +7,8 @@ import { years } from './format';
 
 /** The daily commission is played on the ordinary bench, with a result to share at the end. */
 export function Daily() {
-  const date = today.value;
+  // Someone still working at midnight gets to finish.
+  const [date] = useState(() => today.peek());
   const c = dailyCommission(date);
   return <BenchScreen key={date} commission={c} extra={(s) => <Share commission={c} save={s} />} />;
 }
