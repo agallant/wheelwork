@@ -19,4 +19,12 @@ describe('rational', () => {
   it('converts numbers too long for a double', () => {
     expect(toNumber(rat(3n ** 900n, 2n * 3n ** 900n + 1n))).toBeCloseTo(0.5, 12);
   });
+
+  it('converts a fraction when only one part is too long', () => {
+    const [short, long] = [2n ** 1000n, 2n ** 1100n + 1n];
+    expect(toNumber(rat(short, long)) * 2 ** 100).toBeCloseTo(1, 12);
+    expect(toNumber(rat(-long, short)) / 2 ** 100).toBeCloseTo(-1, 12);
+    expect(toNumber(rat(2n ** 3000n))).toBe(Infinity);
+    expect(toNumber(rat(1n, 2n ** 3000n))).toBe(0);
+  });
 });

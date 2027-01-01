@@ -23,6 +23,15 @@ describe('files for making a machine', () => {
       let volume = 0;
       for (let t = 0; t < s.length; t += 9) {
         const [a, b, c] = [t, t + 3, t + 6];
+        const u = [0, 1, 2].map((k) => s[b + k]! - s[a + k]!);
+        const v = [0, 1, 2].map((k) => s[c + k]! - s[a + k]!);
+        const up = u[0]! * v[1]! - u[1]! * v[0]!;
+        const area = Math.hypot(up, u[1]! * v[2]! - u[2]! * v[1]!, u[2]! * v[0]! - u[0]! * v[2]!);
+        expect(area).toBeGreaterThan(1e-6);
+        // The top faces all face up and the bottom ones down, so none of them fold over.
+        const z = s[a + 2]! + s[b + 2]! + s[c + 2]!;
+        if (z === 0) expect(up).toBeLessThan(0);
+        if (z === 3 * cutting.thickness) expect(up).toBeGreaterThan(0);
         for (const [p, q] of [
           [a, b],
           [b, c],
@@ -78,5 +87,16 @@ describe('files for making a machine', () => {
     expect(svg).toMatch(/width="\d+\.\d+mm"/);
     expect(svg.match(/<path/g)).toHaveLength(5);
     expect(svg.match(/<circle/g)).toHaveLength(7);
+  });
+
+  it('writes valid XML whatever the labels say', () => {
+    const svg = toSvg({ wheels: [12], arbors: [{ x: 0, y: 0, label: 'In & <out>' }] }, cutting);
+    expect(svg).toContain('>In &amp; &lt;out&gt;</text>');
+  });
+
+  it('leaves the plate out when there are no arbors', () => {
+    const svg = toSvg({ wheels: [12], arbors: [] }, cutting);
+    expect(svg).not.toMatch(/Infinity|NaN|<rect/);
+    expect(svg.match(/<path/g)).toHaveLength(1);
   });
 });

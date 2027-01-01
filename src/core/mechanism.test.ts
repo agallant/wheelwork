@@ -89,6 +89,56 @@ describe('epicyclic gearing', () => {
   });
 });
 
+describe('arms that ride on arms', () => {
+  it('gives the same answer whichever way round a mesh is written', () => {
+    const m = (last: [number, number]): Machine => ({
+      arbors: [
+        at(0),
+        { ...at(10), carrier: 0 },
+        { ...at(10), carrier: 1 },
+        { ...at(0), fixed: true },
+      ],
+      wheels: [3, 1, 1, 2].map((arbor, i) => ({ arbor, teeth: 10, layer: i >> 1 })),
+      meshes: [[0, 1], last],
+      input: 0,
+    });
+    for (const last of [
+      [2, 3],
+      [3, 2],
+    ] as [number, number][]) {
+      expect([0, 1, 2, 3].map((i) => toString(speedOf(m(last), i)!))).toEqual(['1', '2', '2', '0']);
+    }
+  });
+});
+
+describe('a closed loop of wheels', () => {
+  // Four equal wheels on a rhombus. Only some shapes let all four meshes line up.
+  const loop = (angle: number): Machine => {
+    const [x, y] = [20 * Math.cos(angle), 20 * Math.sin(angle)];
+    return {
+      arbors: [at(0), at(20), at(20 + x, y), at(x, y)],
+      wheels: [0, 1, 2, 3].map((arbor) => ({ arbor, teeth: 20, layer: 0 })),
+      meshes: [
+        [0, 1],
+        [1, 2],
+        [2, 3],
+        [3, 0],
+      ],
+      input: 0,
+    };
+  };
+  const clashes = (m: Machine): number => {
+    const s = solve(m);
+    if (!s.ok) throw new Error(s.reason);
+    return makePoser(m, s.rates).clashes.length;
+  };
+
+  it('says so when the teeth can’t all interlock', () => {
+    expect(clashes(loop(Math.PI / 2))).toBe(0);
+    expect(clashes(loop(Math.PI / 2 + Math.PI / 80))).toBe(1);
+  });
+});
+
 describe('pin and slot', () => {
   const coupled = (offset: number, direction: number): Machine => ({
     arbors: [at(0), at(offset)],
@@ -115,6 +165,10 @@ describe('pin and slot', () => {
     };
     expect(speedAt(1)).toBeCloseTo(1 / 0.8, 4);
     expect(speedAt(1 + Math.PI)).toBeCloseTo(1 / 1.2, 4);
+  });
+
+  it('refuses a slot that would rock instead of turning', () => {
+    expect(() => solve(coupled(2, 0))).toThrow(RangeError);
   });
 });
 

@@ -60,4 +60,8 @@ describe('trains', () => {
     expect(t.teeth).toBe(90);
     expect(thriftiestTrain(1 / 12, 1e-9, range(10, 96), 1)).toBeNull();
   });
+
+  it('finds an exact train even with no tolerance', () => {
+    expect(thriftiestTrain(10 / 77, 0, [10, 77], 1)?.teeth).toBe(87);
+  });
 });
