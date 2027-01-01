@@ -7,7 +7,7 @@ import type { Material, Part, Renderer } from '../gl/renderer';
 import { BLUED, GILT, STEEL } from '../scene/finish';
 import { layerZ, MachineScene } from '../scene/machine-scene';
 import type { FittedTrain, OrreryBody } from '../game/progress';
-import { ARM, buildOrrery, MOON_ORBIT, RELAY_GAP, SPAN, tubeRadius, turnsBetween } from './build';
+import { ARM, buildOrrery, MOON_ORBIT, SPAN, tubeRadius, turnsBetween } from './build';
 import type { Fitting, Orrery } from './build';
 
 const RAD = Math.PI / 180;
@@ -73,8 +73,8 @@ export class OrreryScene {
     private readonly way: 1 | -1 = 1,
   ) {
     const o = (this.orrery = buildOrrery(trains, epoch));
-    const deck = layerZ(o.layers);
-    const relay = layerZ(o.layers + RELAY_GAP);
+    const deck = layerZ(o.deck);
+    const relay = layerZ(o.relay);
     this.plane = relay + 14;
     this.jd = epoch;
     renderer.define('disc', () => ringMesh(0, 0.02, 96));

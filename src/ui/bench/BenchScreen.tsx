@@ -125,6 +125,11 @@ export function BenchScreen({ commission, onNext, extra }: Props) {
     if (!arbor || !wheel) return;
     const teeth = closest(wheel.teeth < 30 ? wheel.teeth * 2 : wheel.teeth / 2);
     const next = addMesh(bench, arbor.id, wheel.layer, teeth);
+    if (next === bench) {
+      setProblem('The bench is full. Take something off it first.');
+      sound.jam();
+      return;
+    }
     change(next);
     setSelected({ arbor: bench.nextId, layer: wheel.layer });
     sound.place(teeth);
@@ -174,7 +179,7 @@ export function BenchScreen({ commission, onNext, extra }: Props) {
       commission: c,
       bench,
       result,
-      bestPossible: isDaily(c) ? c.bestYears : undefined,
+      bestPair: isDaily(c) ? c.bestYears : undefined,
     });
     save.value = stamped;
     setSelected(null);

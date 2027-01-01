@@ -2,7 +2,15 @@
 import { eq, rat, toNumber, type Rational } from '../core/rational';
 import { slotLead } from '../core/mechanism';
 import { trueAnomaly } from '../sky/ephemeris';
-import { arborOf, collisions, rateOf, totalTeeth, type Bench, type SlotSetting } from './bench';
+import {
+  arborOf,
+  collisions,
+  rateOf,
+  ROOT,
+  totalTeeth,
+  type Bench,
+  type SlotSetting,
+} from './bench';
 
 export interface Goal {
   id: string;
@@ -94,7 +102,8 @@ export function unevenError(goal: Goal, slot: SlotSetting | undefined, samples =
 function judgeGoal(job: Job, goal: Goal, bench: Bench): GoalResult {
   const hand = bench.hands[goal.id];
   const none: GoalResult = { goal, status: 'no-hand', rate: null, years: 0, drift: 0, stray: 0 };
-  if (!hand || !arborOf(bench, hand.arbor)) return none;
+  // The drive arbor is no place for a hand: nothing has been built to turn it.
+  if (!hand || hand.arbor === ROOT || !arborOf(bench, hand.arbor)) return none;
   const rate = rateOf(bench, hand.arbor, job.arm);
   const speed = toNumber(rate);
   const target = targetRate(job, goal);

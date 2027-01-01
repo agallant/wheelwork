@@ -11,24 +11,11 @@ import {
 } from './bench';
 import { CHAPTERS, COMMISSIONS, type Commission } from './commissions';
 import { plateById, PLATES } from './plates';
-import { judge, unevenError, type Criterion, type Goal } from './score';
-import { buildFound, mostAccurate, thriftiest, type Found } from './solver';
+import { judge, type Criterion, type Goal } from './score';
+import { allowFor, bestSlot, buildFound, mostAccurate, thriftiest, type Found } from './solver';
 
 const yearsFor = (c: Criterion): number =>
   c.kind === 'years' ? c.years : c.kind === 'exact' ? Infinity : 0;
-
-/** The pin-and-slot setting that fits an uneven orbit best, on the steps the bench offers. */
-function bestSlot(goal: Goal) {
-  let best = { offset: 0, direction: 0 };
-  let err = Infinity;
-  const direction = Math.round(goal.uneven!.perihelion);
-  for (let i = 0; i <= 250; i++) {
-    const slot = { offset: i * 0.002, direction };
-    const e = Math.max(...unevenError(goal, slot).map(Math.abs));
-    if (e < err) [err, best] = [e, slot];
-  }
-  return best;
-}
 
 function build(c: Commission, goal: Goal, found: Found): Bench {
   const b = buildFound(found, goal, plateById(c.plate).counts[0]!);
@@ -77,9 +64,7 @@ describe('every star can be earned with the plate the commission recommends', ()
     c.stars.forEach((star, i) => {
       // Aim at this star while still meeting the first one.
       const years = Math.max(yearsFor(c.stars[0]), yearsFor(star));
-      // A slotted hand spends part of the tolerance on its shape, which leaves less for drift.
-      const stray = c.slot ? 360 * Math.max(...unevenError(goal, bestSlot(goal)).map(Math.abs)) : 0;
-      const aim = { ...goal, tolerance: goal.tolerance - stray };
+      const aim = allowFor(goal);
       const found = thriftiest(c, aim, counts, years) ?? mostAccurate(c, aim, counts)!;
       const r = judge(c, build(c, goal, found));
       expect(r.clash).toBe(false);

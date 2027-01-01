@@ -1,6 +1,6 @@
 /** The player's save: what they've earned, bought and built. Pure functions over plain data. */
 import { PLANETS, type Planet } from '../sky/ephemeris';
-import { ROOT, trainTo, type Bench, type SlotSetting } from './bench';
+import { LAYERS, MAX_ARBORS, ROOT, trainTo, type Bench, type SlotSetting } from './bench';
 import { COMMISSIONS, CHAPTERS, type Chapter, type Commission } from './commissions';
 import { daysBetween, type DailyCommission } from './daily';
 import { PLATES, plateById } from './plates';
@@ -133,7 +133,7 @@ export function settleCommission(
   let orrery = s.orrery;
   let fitted: OrreryBody | null = null;
   const hand = c.goals[0] && bench.hands[c.goals[0].id];
-  if (c.orrery && hand && hand.arbor !== ROOT) {
+  if (c.orrery && hand) {
     // A slot with no offset is only a coupling, so it counts as a plain train.
     const slot = hand.slot?.offset ? hand.slot : undefined;
     const train: FittedTrain = { pairs: trainTo(bench, hand.arbor), slot, years };
@@ -247,7 +247,8 @@ const isSlot = (x: unknown): boolean =>
 /** Checks that a bench from a file is a well-formed tree the rest of the code can rely on. */
 export function isBench(x: unknown): x is Bench {
   if (!isRecord(x) || !Array.isArray(x.arbors) || !isRecord(x.hands)) return false;
-  if (!Number.isInteger(x.nextId) || x.arbors.length === 0 || x.arbors.length > 60) return false;
+  if (!Number.isInteger(x.nextId) || x.arbors.length === 0) return false;
+  if (x.arbors.length > MAX_ARBORS) return false;
   const layersOf = new Map<number, Set<number>>();
   for (const [i, a] of x.arbors.entries()) {
     if (!isRecord(a) || !Number.isInteger(a.id) || !Number.isFinite(a.bearing)) return false;
@@ -257,7 +258,7 @@ export function isBench(x: unknown): x is Bench {
     for (const w of a.wheels) {
       if (!isRecord(w) || !isTeeth(w.teeth) || !Number.isInteger(w.layer)) return false;
       const layer = w.layer as number;
-      if (layer < 0 || layer > 5 || layers.has(layer)) return false;
+      if (layer < 0 || layer >= LAYERS || layers.has(layer)) return false;
       layers.add(layer);
     }
     if (i === 0) {
@@ -274,11 +275,17 @@ export function isBench(x: unknown): x is Bench {
   );
 }
 
+/** Puts each arbor's wheels in order from the lowest up, as the rest of the code expects. */
+const inOrder = (b: Bench): Bench => ({
+  ...b,
+  arbors: b.arbors.map((a) => ({ ...a, wheels: [...a.wheels].sort((p, q) => p.layer - q.layer) })),
+});
+
 const isFitted = (x: unknown): x is FittedTrain =>
   isRecord(x) &&
   Array.isArray(x.pairs) &&
   x.pairs.length > 0 &&
-  x.pairs.length < 9 &&
+  x.pairs.length < MAX_ARBORS &&
   x.pairs.every((p) => Array.isArray(p) && p.length === 2 && p.every(isTeeth)) &&
   Number.isFinite(x.years) &&
   isSlot(x.slot);
@@ -317,7 +324,9 @@ export function parseSave(text: string): Save | null {
     guineas: isNumber(raw.guineas) ? Math.max(0, Math.floor(raw.guineas)) : 0,
     stars: pick(raw.stars, isStars),
     bestYears: pick(raw.bestYears, isNumber),
-    benches: pick(raw.benches, isBench),
+    benches: Object.fromEntries(
+      Object.entries(pick(raw.benches, isBench)).map(([id, b]) => [id, inOrder(b)]),
+    ),
     plates: [...new Set([...base.plates, ...known(strings(raw.plates), PLATES)])],
     finishes,
     finish: isText(raw.finish) && finishes.includes(raw.finish) ? raw.finish : base.finish,

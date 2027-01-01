@@ -45,6 +45,8 @@ export interface Bench {
 }
 
 export const LAYERS = 6;
+/** As many arbors as a bench will hold. */
+export const MAX_ARBORS = 60;
 export const ROOT = 0;
 /** Radius of an arbor's steel shaft. */
 export const SHAFT = 1.4;
@@ -229,9 +231,12 @@ function outward(b: Bench, id: number): number {
   return Math.atan2(y - cy, x - cx) + 1.1;
 }
 
-/** Adds an arbor whose new wheel meshes with the wheel on `layer` of arbor `id`. */
+/**
+ * Adds an arbor whose new wheel meshes with the wheel on `layer` of arbor `id`. Returns the same
+ * bench if there's no such wheel or no room for another arbor.
+ */
 export function addMesh(b: Bench, id: number, layer: number, teeth: number): Bench {
-  if (!wheelOn(arborOf(b, id), layer)) return b;
+  if (!wheelOn(arborOf(b, id), layer) || b.arbors.length >= MAX_ARBORS) return b;
   const next: BenchArbor = {
     id: b.nextId,
     from: { arbor: id, layer },

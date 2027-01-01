@@ -182,8 +182,10 @@ export interface Fitting {
 export interface Orrery {
   machine: Machine;
   fittings: Fitting[];
-  /** Number of layers in the whole stack. */
-  layers: number;
+  /** The first layer above all the trains. */
+  deck: number;
+  /** The layer kept for the wheels that carry the Moon's motion out to the Earth. */
+  relay: number;
   /** Arbors that are studs, with the layers they span. */
   studs: { arbor: number; low: number; high: number }[];
   /** Bodies whose trains couldn't be made to fit. */
@@ -193,7 +195,7 @@ export interface Orrery {
 const RAD = Math.PI / 180;
 
 /** Layers left between the top storey and the Moon's relay, for the arms of the outer planets. */
-export const RELAY_GAP = 4;
+const RELAY_GAP = 4;
 
 /** Teeth on each of the three wheels that carry the Moon's motion along the Earth's arm. */
 const RELAY = 30;
@@ -219,14 +221,18 @@ export function buildOrrery(
   let layer = 0;
   let earthArm = -1;
   let moonTube = -1;
+  let moonSet: number | undefined;
 
   TUBES.forEach((body, tube) => {
     const radius = tubeRadius(tube);
     const pinRadius = radius + 7;
-    const place = ({ pairs, slot }: FittedTrain) => {
+    const place = ({ pairs, slot: setting }: FittedTrain) => {
+      // With no offset a slot is only a coupling.
+      const slot = setting?.offset ? setting : undefined;
       const shift = slot ? slot.offset * pinRadius : 0;
       const direction = (slot?.direction ?? 0) * RAD;
-      const end: Point = [shift * Math.cos(direction), shift * Math.sin(direction)];
+      // The slotted tube is at the centre, and lies in this direction from the pin's arbor.
+      const end: Point = [-shift * Math.cos(direction), -shift * Math.sin(direction)];
       const storey = layStorey(pairs, end, radius, tube % 2 ? 1 : -1);
       return storey && { pairs, slot, direction, end, storey };
     };
@@ -293,18 +299,21 @@ export function buildOrrery(
       pinRadius,
     });
     if (body === 'earth') earthArm = arbor;
-    if (body === 'moon') moonTube = arbor;
+    if (body === 'moon') {
+      moonTube = arbor;
+      // A pin and slot passes the setting on along with the motion.
+      if (!slot) moonSet = mean * RAD;
+    }
     layer += depth + (slot ? 1 : 0);
   });
 
+  const relay = layer + RELAY_GAP;
   if (moonTube >= 0) {
     // Hand the Moon's speed along the Earth's arm: sun wheel, idler, and a wheel under the Earth.
-    const set = moonLongitude(epoch) * RAD;
-    const relay = layer + RELAY_GAP;
     const scale = ARM.earth / (2 * RELAY);
     const idler = machine.arbors.length;
     machine.arbors.push({ x: ARM.earth / 2, y: 0, carrier: earthArm });
-    machine.arbors.push({ name: 'moon', x: ARM.earth, y: 0, carrier: earthArm, set });
+    machine.arbors.push({ name: 'moon', x: ARM.earth, y: 0, carrier: earthArm, set: moonSet });
     const w = machine.wheels.length;
     for (const arbor of [moonTube, idler, idler + 1]) {
       machine.wheels.push({ arbor, teeth: RELAY, layer: relay, module: scale });
@@ -312,7 +321,7 @@ export function buildOrrery(
     machine.meshes.push([w, w + 1], [w + 1, w + 2]);
     fittings.find((f) => f.body === 'moon')!.arbor = idler + 1;
   }
-  return { machine, fittings, layers: layer, studs, left };
+  return { machine, fittings, deck: layer, relay, studs, left };
 }
 
 function meanLongitude(planet: Planet, jd: number): number {
