@@ -1,49 +1,62 @@
-<!--
-TEMPLATE-README: this file still describes the template, not an app.
-Claude: in the first PR that adds the app, replace this whole file with a README for the app
-(see "Bootstrapping a new repo" in CLAUDE.md), and delete this comment.
--->
+# Wheelwork
 
-# Claude + CodeRabbit PWA template
+A clockmaking game for phones and tablets. You take commissions for astronomical clocks, cut the
+gears yourself, and then put each machine through the Test of Time: the centuries race past until
+your clock disagrees with the sky. Everything in it is real gearing and real astronomy.
 
-A GitHub template for TypeScript progressive web apps aimed at phones and tablets, built by
-Claude, reviewed by CodeRabbit, and deployed to GitHub Pages. No backend.
+**Play it: <https://agallant.github.io/wheelwork/>**
 
-Claude opens every change as a pull request. CI, CodeQL, zizmor, Dependency review, a Lighthouse
-mobile audit of a live preview, and CodeRabbit's review all have to pass, and then the PR merges
-by itself and `main` deploys.
+There is no account and no server. It works offline after the first visit, and your workshop
+stays on your device.
 
-The template commits to **TypeScript** and **GitHub Pages**, nothing else: no framework, bundler,
-test runner or package manager is chosen for you. CI calls `package.json` scripts by name
-(`build`, `typecheck`, `lint`, `test`) and detects npm, pnpm, Yarn or Bun from the lockfile.
+## Status
 
-## Start a new app from this template
+Under construction. This is the plan, and the list gets ticked off as it lands:
 
-**Once:** mark this repo as a template, create a setup token and store it, and install the
-CodeRabbit and Claude GitHub Apps. About five minutes, following
-[Setting up repos](.github/setup/README.md#setting-up-repos).
+- [ ] **The bench**: build gear trains by hand, with teeth that mesh exactly.
+- [ ] **Commissions**: patrons, fees and stars, scored by how many years your clock stays true and
+      how little brass it takes. Better dividing plates let you cut harder tooth counts.
+- [ ] **The grand orrery**: a 3D brass solar system, driven by the trains you built.
+- [ ] **The uneven sky**: epicyclic gearing and the pin and slot, the trick in the Antikythera
+      mechanism that makes a hand speed up and slow down like the real Moon.
+- [ ] **The museum**: historic machines, rebuilt with their documented tooth counts.
+- [ ] **Daily commission**, hallmarks to earn, and a workshop file to back up.
+- [ ] **Cut it for real**: export your gears as SVG or STL.
 
-**Then, for each app:** start a session at [claude.ai/code](https://claude.ai/code) on this
-template repo and ask for it, e.g. *"Create a new app repo <your-account>/space-dodge: a one-thumb
-arcade game for phones. Then develop it: …"*. Claude has the **Repo setup** workflow create and
-configure the repo (settings, merge gates, GitHub Pages, Claude app access), then builds the app
-in the same session.
+## Install it
 
-The guide also covers why settings and app access can't be baked into the template, what the
-setup token can do, and how to set up a repo without it: **[.github/setup/README.md](.github/setup/README.md)**.
+- **iPhone or iPad**: open the link in Safari, tap Share, then *Add to Home Screen*.
+- **Android**: open it in Chrome, tap the menu, then *Install app*.
+- **Desktop**: use the install icon in the address bar of Chrome or Edge.
 
-## What's in here
+## Run it locally
 
-| Path | Purpose |
+Needs Node 24 or newer (see `.nvmrc`).
+
+```sh
+npm install
+npm run dev        # development server
+npm test           # unit tests
+npm run typecheck
+npm run lint       # npm run format fixes the formatting half
+npm run build      # static site in dist/
+npm run preview    # serve dist/, service worker included
+```
+
+## Stack
+
+- **TypeScript** and **Vite**, built to a static site.
+- **Preact** with signals for the interface: a few kilobytes, so the first load stays small.
+- **vite-plugin-pwa** (Workbox) for the offline app shell.
+- **Vitest** for tests. The gearing, astronomy and game rules are plain functions with no DOM, so
+  they are tested directly.
+
+| Path | What's there |
 | --- | --- |
-| [`CLAUDE.md`](CLAUDE.md) | How Claude works in the repo: PR workflow, CI contract, PWA and mobile guidance, first-run bootstrap |
-| [`.coderabbit.yaml`](.coderabbit.yaml) | CodeRabbit review settings: request changes, then approve |
-| [`.github/workflows/`](.github/workflows) | CI, CodeQL, zizmor, Dependency review, PR preview + Lighthouse, deploy; plus Repo setup, which runs only in the template |
-| [`.github/setup/`](.github/setup) | Setup script, `main` ruleset JSON, and the setup guide |
-| [`.github/actions/setup/`](.github/actions/setup) | Shared step: detect package manager, install Node and dependencies |
-| [`.github/lighthouserc.json`](.github/lighthouserc.json) | Lighthouse thresholds for the preview audit |
-| `.editorconfig`, `.gitattributes`, `.gitignore`, `.nvmrc` | Editor and Git defaults; Node version for CI |
+| `src/core/` | Gear geometry and the mathematics of trains |
+| `src/ui/` | Screens and components |
+| `scripts/icons.ts` | Draws the app icon from the same gear geometry |
 
-Changes to this template go through the same PR flow once it's set up (step 5 of the one-time
-setup). There's no app here to build, so CI, CodeQL's JS/TS analysis, previews and Lighthouse
-pass without doing anything until a `package.json` exists.
+Changes go through the pipeline described in [.github/setup/README.md](.github/setup/README.md).
+
+Fonts: Marcellus and Alegreya Sans, both under the SIL Open Font License.
