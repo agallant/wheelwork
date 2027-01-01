@@ -16,11 +16,14 @@ export function years(y: number): string {
   return hours >= 2 ? `${number(Math.floor(hours))} hours` : 'less than two hours';
 }
 
+/** A number to so many significant figures, without any zeros left over after the point. */
+export const figures = (x: number, n: number): string => String(Number(x.toPrecision(n)));
+
 /** How long one turn takes, with enough figures to compare two nearly equal speeds. */
 export function period(days: number): string {
   const d = Math.abs(days);
   if (!Number.isFinite(d)) return 'never turns';
-  const fig = (x: number): string => x.toPrecision(7).replace(/\.?0+$/, '');
+  const fig = (x: number): string => figures(x, 7);
   if (d >= 3650) return `${fig(d / 365.25)} years`;
   if (d >= 1) return `${fig(d)} ${d === 1 ? 'day' : 'days'}`;
   if (d * 24 >= 1) return `${fig(d * 24)} ${d * 24 === 1 ? 'hour' : 'hours'}`;

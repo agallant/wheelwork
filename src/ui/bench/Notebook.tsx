@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'preact/hooks';
-import { bestFractions, primeFactors, type Fraction } from '../../core/approx';
+import { bestFractions, primeFactors, shortlist, type Fraction } from '../../core/approx';
 import { targetRate, type Job } from '../../game/score';
 import type { CommissionGoal } from '../../game/commissions';
-import { number, years } from '../format';
+import { figures, number, years } from '../format';
 import { Sheet } from '../Sheet';
 
 interface Props {
@@ -23,7 +23,11 @@ export function Notebook({ job, counts, onClose }: Props) {
   const goal = job.goals[which]!;
   const target = trainRatio(job, goal);
   const ladder = useMemo(
-    () => bestFractions(target, job.arm ? 400000 : 30000).filter((f) => f.n > 0),
+    () =>
+      shortlist(
+        bestFractions(target, job.arm ? 400000 : 30000).filter((f) => f.n > 0),
+        target,
+      ),
     [target, job.arm],
   );
   const largest = counts.at(-1) ?? 0;
@@ -48,7 +52,7 @@ export function Notebook({ job, counts, onClose }: Props) {
       )}
       <p>
         {job.arm ? 'The train on the arm must run at ' : 'The hand must turn '}
-        <strong>{target.toPrecision(8).replace(/\.?0+$/, '')}</strong>
+        <strong>{figures(target, 8)}</strong>
         {job.arm ? ' times the speed of the fixed wheel.' : ' times for each turn of the drive.'}
       </p>
       <p class="hint">

@@ -84,6 +84,18 @@ export function BenchScreen({ commission, onNext, extra }: Props) {
     if (bench === save.peek().benches[c.id]) return;
     save.value = { ...save.peek(), benches: { ...save.peek().benches, [c.id]: bench } };
   }, [bench]);
+  // The same commission can be open in another tab. Take on what was built there, with a way back.
+  const stored = save.value.benches[c.id];
+  useEffect(() => {
+    const mine = latest.current.bench;
+    // While someone drags a slider, this can be an earlier save of our own.
+    if (stored !== save.peek().benches[c.id]) return;
+    if (!stored || stored === mine || JSON.stringify(stored) === JSON.stringify(mine)) return;
+    setHistory((h) => [...h.slice(-60), mine]);
+    setBench(stored);
+    setSelected((s) => (s && arborOf(stored, s.arbor) ? { arbor: s.arbor, layer: null } : null));
+    setProblem('');
+  }, [stored]);
   useEffect(() => {
     stage.current?.reframe();
   }, [bench.arbors.length, totalTeeth(bench)]);

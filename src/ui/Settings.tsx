@@ -1,6 +1,6 @@
 import { useState } from 'preact/hooks';
 import { doneCount, newSave, parseSave, totalStars, type Save } from '../game/progress';
-import { save, today, update } from '../state';
+import { replaceSave, save, today, update } from '../state';
 import { download } from './download';
 import { Page } from './Page';
 import { Sheet } from './Sheet';
@@ -95,7 +95,7 @@ export function Settings() {
             <button
               class="btn danger"
               onClick={() => {
-                save.value = pending.next;
+                replaceSave(pending.next);
                 setPending(null);
                 setMessage('Done.');
               }}
