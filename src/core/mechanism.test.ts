@@ -89,101 +89,31 @@ describe('epicyclic gearing', () => {
   });
 });
 
-describe('arms that ride on arms', () => {
+describe('arms', () => {
+  const pair = (one: Machine['arbors'][0], other: Machine['arbors'][0]): Machine => ({
+    arbors: [at(0), at(50), one, other],
+    wheels: [2, 3].map((arbor) => ({ arbor, teeth: 20, layer: 0 })),
+    meshes: [[0, 1]],
+    input: 0,
+  });
+
   it('gives the same answer whichever way round a mesh is written', () => {
-    const m = (last: [number, number]): Machine => ({
-      arbors: [
-        at(0),
-        { ...at(10), carrier: 0 },
-        { ...at(10), carrier: 1 },
-        { ...at(0), fixed: true },
-      ],
-      wheels: [3, 1, 1, 2].map((arbor, i) => ({ arbor, teeth: 10, layer: i >> 1 })),
-      meshes: [[0, 1], last],
-      input: 0,
-    });
-    for (const last of [
-      [2, 3],
-      [3, 2],
-    ] as [number, number][]) {
-      expect([0, 1, 2, 3].map((i) => toString(speedOf(m(last), i)!))).toEqual(['1', '2', '2', '0']);
-    }
-  });
-});
-
-describe('an arm that carries something at its own centre', () => {
-  it('is ignored when choosing the arm a mesh turns on, because it moves nothing', () => {
-    const speed = (mesh: [number, number]): string =>
-      toString(
-        speedOf(
-          {
-            arbors: [
-              at(0),
-              { ...at(0), carrier: 0, fixed: true },
-              { ...at(0), carrier: 1, fixed: true },
-              { ...at(20), carrier: 0 },
-            ],
-            wheels: [2, 3].map((arbor) => ({ arbor, teeth: 20, layer: 0 })),
-            meshes: [mesh],
-            input: 0,
-          },
-          3,
-        )!,
-      );
-    expect([speed([0, 1]), speed([1, 0])]).toEqual(['2', '2']);
-  });
-});
-
-describe('meshing wheels on two different arms', () => {
-  const planet = { ...at(20), carrier: 3 };
-  const base = (arbors: Machine['arbors'], mesh: [number, number]): Machine => ({
-    arbors,
-    wheels: [2, 4].map((arbor) => ({ arbor, teeth: 20, layer: 0 })),
-    meshes: [mesh],
-    input: 3,
-  });
-  const both = (arbors: Machine['arbors']): string[] =>
-    (
-      [
-        [0, 1],
-        [1, 0],
-      ] as [number, number][]
-    ).map((x) => toString(speedOf(base(arbors, x), 4)!));
-
-  it('ignores an arm that’s bolted down', () => {
-    const arbors = [
-      { ...at(0), fixed: true },
-      { ...at(-10), fixed: true },
-      { ...at(10), carrier: 1, fixed: true },
-      { ...at(0), carrier: 0 },
-      planet,
-    ];
-    expect(both(arbors)).toEqual(['2', '2']);
+    const m = pair({ ...at(0), fixed: true }, { ...at(20), carrier: 0 });
+    m.arbors[1]!.fixed = true;
+    const back: Machine = { ...m, meshes: [[1, 0]] };
+    expect([m, back].map((x) => toString(speedOf(x, 3)!))).toEqual(['2', '2']);
   });
 
-  it('uses the arm that’s centred on the other wheel', () => {
-    // Arbor 1 isn't bolted down, but it meshes with a wheel that is, and that holds it still.
-    const m = (mesh: [number, number]): Machine => ({
-      arbors: [
-        { ...at(-30), fixed: true },
-        at(-10),
-        { ...at(10), carrier: 1, fixed: true },
-        at(0),
-        planet,
-      ],
-      wheels: [
-        { arbor: 2, teeth: 20, layer: 0 },
-        { arbor: 4, teeth: 20, layer: 0 },
-        { arbor: 0, teeth: 20, layer: 1 },
-        { arbor: 1, teeth: 20, layer: 1 },
-      ],
-      meshes: [mesh, [2, 3]],
-      input: 3,
-    });
-    expect([toString(speedOf(m([0, 1]), 4)!), toString(speedOf(m([1, 0]), 4)!)]).toEqual([
-      '2',
-      '2',
-    ]);
+  it('refuses an arm that rides on another arm', () => {
+    const m = pair({ ...at(10), carrier: 0 }, { ...at(10), carrier: 2 });
+    expect(() => solve(m)).toThrow(RangeError);
+  });
+
+  it('refuses wheels that an arm would pull apart', () => {
+    // On two different arms, and with the still wheel away from the arm's centre.
+    const apart = pair({ ...at(10), carrier: 0 }, { ...at(-20), carrier: 1 });
+    const astray = pair({ ...at(5), fixed: true }, { ...at(25), carrier: 0 });
+    for (const m of [apart, astray]) expect(() => solve(m)).toThrow(RangeError);
   });
 });
 
