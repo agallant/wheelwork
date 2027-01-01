@@ -70,6 +70,8 @@ export function layOut(
 }
 
 const f = (n: number): string => n.toFixed(3);
+const escape = (s: string): string =>
+  s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 
 /** An SVG at full size. Red lines are for cutting, blue ones are for engraving. */
 export function toSvg(plan: Blueprint, c: Cutting): string {
@@ -77,7 +79,7 @@ export function toSvg(plan: Blueprint, c: Cutting): string {
   const grow = c.kerf / 2;
   const hole = Math.max(0.1, c.bore / 2 - grow);
   const text = (x: number, y: number, size: number, words: string): string =>
-    `<text x="${f(x)}" y="${f(y)}" font-size="${f(size)}" class="mark">${words}</text>`;
+    `<text x="${f(x)}" y="${f(y)}" font-size="${f(size)}" class="mark">${escape(words)}</text>`;
 
   const wheels = placed.map(({ teeth, x, y }) => {
     const d = wheelOutline(teeth, c.module, grow).map(([px, py]) => `${f(x + px)} ${f(y + py)}`);
@@ -90,6 +92,13 @@ export function toSvg(plan: Blueprint, c: Cutting): string {
   });
 
   // The plate with a hole for each arbor, at exactly the right distances apart.
+  const sheet = (w: number, h: number, plate: string): string =>
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${f(w)}mm" height="${f(h)}mm" viewBox="0 0 ${f(w)} ${f(h)}">
+<style>.cut{fill:none;stroke:#f00;stroke-width:0.1}.mark{fill:none;stroke:#00f;stroke-width:0.1;font-family:sans-serif;text-anchor:middle}</style>
+${wheels.join('\n')}
+${plate}</svg>
+`;
+  if (!plan.arbors.length) return sheet(width, height, '');
   const xs = plan.arbors.map((a) => a.x * c.module);
   const ys = plan.arbors.map((a) => a.y * c.module);
   const edge = Math.max(8, c.bore * 2);
@@ -108,27 +117,29 @@ export function toSvg(plan: Blueprint, c: Cutting): string {
       );
     }),
   ];
-  const fullWidth = Math.max(width, w + 2 * MARGIN);
-  const fullHeight = height + h + 2 * MARGIN;
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${f(fullWidth)}mm" height="${f(fullHeight)}mm" viewBox="0 0 ${f(fullWidth)} ${f(fullHeight)}">
-<style>.cut{fill:none;stroke:#f00;stroke-width:0.1}.mark{fill:none;stroke:#00f;stroke-width:0.1;font-family:sans-serif;text-anchor:middle}</style>
-${wheels.join('\n')}
-<g>${plate.join('')}</g>
-</svg>
-`;
+  return sheet(
+    Math.max(width, w + 2 * MARGIN),
+    height + h + 2 * MARGIN,
+    `<g>${plate.join('')}</g>\n`,
+  );
 }
 
 /** Every triangle of one solid wheel: nine numbers each, wound to face outwards. */
 export function wheelSolid(teeth: number, c: Cutting, x = 0, y = 0): number[] {
   const outline = wheelOutline(teeth, c.module);
-  const bore = outline.map(([px, py]): Point => {
-    const a = Math.atan2(py, px);
+  // The points round the bore are drawn in towards the middle of their tooth. Straight below the
+  // outline, they'd be in line with a flank that runs towards the centre, and make triangles with
+  // no area. Slicers complain about those.
+  const perTooth = outline.length / teeth;
+  const bore = outline.map(([px, py], i): Point => {
+    const middle = (Math.floor(i / perTooth) * 2 * Math.PI) / teeth;
+    const off = Math.atan2(py, px) - middle;
+    const a = middle + 0.8 * Math.atan2(Math.sin(off), Math.cos(off));
     return [(c.bore / 2) * Math.cos(a), (c.bore / 2) * Math.sin(a)];
   });
   const h = c.thickness;
   const out: number[] = [];
-  // Two outline points straight above each other share one point on the bore, which leaves some
-  // triangles with no area. Slicers complain about those.
+  // The two sides of a tooth that comes to a point meet in one place.
   const same = (a: number[], b: number[]): boolean => a.every((v, k) => Math.abs(v - b[k]!) < 1e-7);
   const quad = (a: number[], b: number[], d: number[], e: number[]): void => {
     if (!same(a, b) && !same(b, d)) out.push(...a, ...b, ...d);

@@ -34,11 +34,19 @@ export const eq = (a: Rational, b: Rational): boolean => a.n === b.n && a.d === 
 export const isZero = (a: Rational): boolean => a.n === 0n;
 
 export function toNumber(a: Rational): number {
-  const direct = Number(a.n) / Number(a.d);
-  if (Number.isFinite(direct)) return direct;
-  // Both parts overflow a double: shift them down together first.
-  const shift = BigInt(Math.max(0, a.d.toString(2).length - 1000));
-  return Number(a.n >> shift) / Number(a.d >> shift);
+  const [n, d] = [Number(a.n), Number(a.d)];
+  if (Number.isFinite(n) && Number.isFinite(d)) return n / d;
+  // At least one part is too long for a double, so divide the leading bits and scale afterwards.
+  const size = a.n < 0n ? -a.n : a.n;
+  const [cutN, cutD] = [excessBits(size), excessBits(a.d)];
+  const ratio = Number(size >> BigInt(cutN)) / Number(a.d >> BigInt(cutD));
+  // In two steps, because the scale alone can be out of range when the answer isn't.
+  const half = Math.trunc((cutN - cutD) / 2);
+  const value = ratio * 2 ** half * 2 ** (cutN - cutD - half);
+  return a.n < 0n ? -value : value;
 }
+
+/** How many bits `x` has beyond the 64 that are plenty for a double. */
+const excessBits = (x: bigint): number => Math.max(0, x.toString(2).length - 64);
 
 export const toString = (a: Rational): string => (a.d === 1n ? `${a.n}` : `${a.n}/${a.d}`);

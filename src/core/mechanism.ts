@@ -37,7 +37,10 @@ export interface PinSlot {
   /** The arbor with the pin, and the arbor with the slot that the pin pushes round. */
   from: number;
   to: number;
-  /** Distance between the two centres divided by the pin's radius; 0 is an ordinary coupling. */
+  /**
+   * Distance between the two centres divided by the pin's radius; 0 is an ordinary coupling. It
+   * has to be less than 1, or the slot would rock to and fro instead of going round.
+   */
   offset: number;
   /** Direction from the pin's centre to the slot's centre, in radians. */
   direction: number;
@@ -65,14 +68,27 @@ export type Solution =
   /** `jammed`: two routes disagree about an arbor's speed. `loose`: nothing drives the arbor. */
   | { ok: false; reason: 'jammed' | 'loose'; arbor: number };
 
-/** The arm a pair of meshing wheels turns on, if any. */
+/** How many arms an arbor rides on, one on top of another. */
+function depth(m: Machine, arbor: number): number {
+  const c = m.arbors[arbor]!.carrier;
+  return c === undefined ? 0 : 1 + depth(m, c);
+}
+
+/**
+ * The arm a pair of meshing wheels turns on, if any. When arms ride on arms it's the outermost
+ * one, since that is what moves the two centres round each other.
+ */
 function carrierOf(m: Machine, a: Wheel, b: Wheel): number | undefined {
-  return m.arbors[a.arbor]!.carrier ?? m.arbors[b.arbor]!.carrier;
+  const outer = depth(m, a.arbor) >= depth(m, b.arbor) ? a : b;
+  return m.arbors[outer.arbor]!.carrier;
 }
 
 export function solve(m: Machine): Solution {
   const count = m.arbors.length;
   const slots = m.slots ?? [];
+  if (!slots.every((s) => s.offset >= 0 && s.offset < 1)) {
+    throw new RangeError('a slot’s offset must be at least 0 and less than 1');
+  }
   const sources = 1 + slots.length;
   const width = count + sources;
   const rows: Rational[][] = [];
@@ -142,8 +158,13 @@ export interface Poser {
   angles(turns: number, out: Float64Array): void;
   /** Writes every arbor's position as x, y pairs, given the rotations from `angles`. */
   positions(angles: Float64Array, out: Float64Array): void;
-  /** Extra rotation of each wheel on its arbor, so that all the teeth interlock. */
+  /** Extra rotation of each wheel on its arbor, so that the teeth interlock. */
   phases: Float64Array;
+  /**
+   * Meshes where tooth meets tooth whatever the phases. It only happens when wheels form a closed
+   * loop, because the last mesh of the loop has no freedom left.
+   */
+  clashes: [number, number][];
 }
 
 const TAU = Math.PI * 2;
@@ -191,49 +212,56 @@ export function makePoser(m: Machine, rates: Rational[][]): Poser {
     }
   };
 
-  return { angles, positions, phases: wheelPhases(m, angles, positions) };
+  return { angles, positions, ...wheelPhases(m, angles, positions) };
 }
 
 /** Arbors sorted so that every carrier comes before what it carries. */
 function carrierOrder(m: Machine): number[] {
-  const depth = (i: number): number => {
-    const c = m.arbors[i]!.carrier;
-    return c === undefined ? 0 : 1 + depth(c);
-  };
-  return m.arbors.map((_, i) => i).sort((a, b) => depth(a) - depth(b));
+  return m.arbors.map((_, i) => i).sort((a, b) => depth(m, a) - depth(m, b));
 }
 
-function wheelPhases(m: Machine, angles: Poser['angles'], positions: Poser['positions']) {
+function wheelPhases(
+  m: Machine,
+  angles: Poser['angles'],
+  positions: Poser['positions'],
+): Pick<Poser, 'phases' | 'clashes'> {
   const ang = new Float64Array(m.arbors.length);
   const pos = new Float64Array(m.arbors.length * 2);
   angles(0, ang);
   positions(ang, pos);
   const phases = new Float64Array(m.wheels.length);
   const done = new Set<number>();
+  /** The phase that fits wheel j's gaps to wheel i's teeth. */
+  const phaseFrom = (i: number, j: number): number => {
+    const a = m.wheels[i]!;
+    const b = m.wheels[j]!;
+    const bearing = Math.atan2(
+      pos[b.arbor * 2 + 1]! - pos[a.arbor * 2 + 1]!,
+      pos[b.arbor * 2]! - pos[a.arbor * 2]!,
+    );
+    const rot = ang[a.arbor]! + phases[i]!;
+    const wanted =
+      a.ring || b.ring ? ringPhase(a, rot, b, bearing) : meshPhase(a.teeth, rot, b.teeth, bearing);
+    return mod(wanted - ang[b.arbor]!, TAU / b.teeth);
+  };
   const visit = (i: number): void => {
     done.add(i);
     for (const [p, q] of m.meshes) {
       const j = p === i ? q : q === i ? p : -1;
       if (j < 0 || done.has(j)) continue;
-      const a = m.wheels[i]!;
-      const b = m.wheels[j]!;
-      const bearing = Math.atan2(
-        pos[b.arbor * 2 + 1]! - pos[a.arbor * 2 + 1]!,
-        pos[b.arbor * 2]! - pos[a.arbor * 2]!,
-      );
-      const rot = ang[a.arbor]! + phases[i]!;
-      const wanted =
-        a.ring || b.ring
-          ? ringPhase(a, rot, b, bearing)
-          : meshPhase(a.teeth, rot, b.teeth, bearing);
-      phases[j] = mod(wanted - ang[b.arbor]!, TAU / b.teeth);
+      phases[j] = phaseFrom(i, j);
       visit(j);
     }
   };
   m.wheels.forEach((_, i) => {
     if (!done.has(i)) visit(i);
   });
-  return phases;
+  // How far out of step each mesh is, in teeth. Backlash takes up a small part of a tooth.
+  const clashes = m.meshes.filter(([i, j]) => {
+    const out = ((phaseFrom(i, j) - phases[j]!) * m.wheels[j]!.teeth) / TAU;
+    return Math.abs(out - Math.round(out)) > 0.01;
+  });
+  return { phases, clashes };
 }
 
 /**

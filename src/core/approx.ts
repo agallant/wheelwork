@@ -150,11 +150,13 @@ export function thriftiestTrain(
   let best: Train | null = null;
   let from = 0;
   for (const den of list) {
-    const low = (target - tolerance) * den.value;
-    const high = (target + tolerance) * den.value;
+    // A hair wider than asked, since these round. The check below has the final say.
+    const low = (target - tolerance) * den.value * (1 - 1e-12);
+    const high = (target + tolerance) * den.value * (1 + 1e-12);
     while (from < list.length && list[from]!.value < low) from++;
     for (let i = from; i < list.length && list[i]!.value <= high; i++) {
       const num = list[i]!;
+      if (Math.abs(num.value / den.value - target) > tolerance) continue;
       if (!best || num.sum + den.sum < best.teeth) best = toTrain(num, den);
     }
   }
