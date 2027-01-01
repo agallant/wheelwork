@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { COMMISSIONS } from '../game/commissions';
-import { CHAPTERS } from '../game/commissions';
+import { CHAPTERS, COMMISSIONS } from '../game/commissions';
 import { chapterOpen, doneCount, FOREVER, type OrreryBody } from '../game/progress';
 import { lap, OrreryScene } from '../orrery/scene';
 import type { Fitting } from '../orrery/build';
@@ -109,7 +108,7 @@ export function OrreryScreen() {
       frame(dt) {
         if (held || !rate.current) return false;
         const next = clamp(m.jd + dt * rate.current);
-        if (next === FIRST || next === LAST) {
+        if (next === LAST) {
           setSpeed(0);
           return false;
         }
@@ -271,7 +270,9 @@ function Body({ body, error, left }: { body: OrreryBody; error?: number; left: b
         <span class="body-note">This train is too bulky for the frame</span>
       ) : error === undefined ? (
         <span class="body-note">
-          {job ? 'Not fitted yet' : `Opens after ${needs} more commissions`}
+          {job
+            ? 'Not fitted yet'
+            : `Opens after ${needs} more ${needs === 1 ? 'commission' : 'commissions'}`}
         </span>
       ) : (
         <span class={off < 2 ? 'body-off ok' : off < 10 ? 'body-off' : 'body-off far'}>

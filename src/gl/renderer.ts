@@ -144,6 +144,10 @@ export class Renderer {
     this.faces.set(key, texture);
   }
 
+  hasFace(key: string): boolean {
+    return this.faceSources.has(key);
+  }
+
   private mesh(key: string): GpuMesh | null {
     const ready = this.meshes.get(key);
     if (ready) return ready;

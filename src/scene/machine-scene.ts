@@ -137,7 +137,8 @@ export class MachineScene {
       const layers = wheels.filter((w) => w.arbor === i).map((w) => w.layer);
       const hung = options.hung?.(i) ?? false;
       const hasHand = options.hands?.includes(i) ?? false;
-      const low = hung ? layerZ(Math.min(...layers, 0)) - 0.4 : 0;
+      // A hung shaft stops under its own lowest wheel, clear of whatever is in the way below.
+      const low = hung && layers.length ? layerZ(Math.min(...layers)) - 0.4 : 0;
       const slotFrom = machine.slots?.find((s) => s.to === i);
       let high = layerZ(Math.max(0, ...layers)) + WHEEL_THICKNESS + 1.1;
       if (hung || hasHand) high = Math.max(high, this.top + 1.4);

@@ -80,7 +80,7 @@ export class OrreryScene {
     renderer.define('disc', () => ringMesh(0, 0.02, 96));
     renderer.define('zodiac', () => ringMesh(RING_IN / RING_OUT, 2.2 / RING_OUT, 180));
     renderer.define('saturn-ring', () => ringMesh(0.68, 0.03, 72));
-    if (typeof document !== 'undefined') renderer.setFace('zodiac', zodiacFace());
+    if (!renderer.hasFace('zodiac')) renderer.setFace('zodiac', zodiacFace());
 
     const armZ = (tube: number): number =>
       tube >= 3 ? deck + 0.4 + (6 - tube) * 2.6 : relay + 2.6 + (1 - tube) * 2.6;

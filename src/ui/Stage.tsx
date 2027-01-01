@@ -172,7 +172,9 @@ export function Stage({ onReady, show, label, pitch, fallback, insetBottom = 0 }
     const wheel = (e: WheelEvent): void => {
       e.preventDefault();
       glide = null;
-      camera.zoom(Math.exp(e.deltaY * 0.0012));
+      // Firefox counts a mouse wheel in lines instead of pixels.
+      const pixels = e.deltaMode === WheelEvent.DOM_DELTA_LINE ? e.deltaY * 32 : e.deltaY;
+      camera.zoom(Math.exp(pixels * 0.0012));
       dirty = true;
     };
 

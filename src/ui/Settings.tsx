@@ -12,7 +12,8 @@ export function Settings() {
 
   const open = async (file: File | undefined): Promise<void> => {
     if (!file) return;
-    const next = parseSave(await file.text());
+    // A file can vanish between being chosen and being read.
+    const next = parseSave(await file.text().catch(() => ''));
     if (next) setPending({ next, verb: 'Open this workshop' });
     else setMessage('That file isn’t a Wheelwork workshop.');
   };
