@@ -88,7 +88,8 @@ vec3 room(vec3 d, float blur) {
   /* The window: a tall bright rectangle up and to the right. */
   vec2 q = vec2(dot(d, vec3(0.80, -0.60, 0.0)), dot(d, vec3(0.36, 0.48, -0.80)));
   float facing = step(0.0, dot(d, vec3(0.48, 0.64, 0.60)));
-  float pane = smoothstep(0.34 + w, 0.34 - w, abs(q.x)) * smoothstep(0.42 + w, 0.42 - w, abs(q.y));
+  float pane = (1.0 - smoothstep(0.34 - w, 0.34 + w, abs(q.x))) *
+               (1.0 - smoothstep(0.42 - w, 0.42 + w, abs(q.y)));
   c += vec3(0.95, 1.05, 1.15) * pane * facing * (1.0 - blur * 0.4);
   float lamp = smoothstep(0.93 - w, 0.93 + w * 0.5, dot(d, normalize(vec3(-0.75, -0.35, 0.62))));
   c += vec3(2.0, 1.25, 0.6) * lamp * (1.0 - blur * 0.4);
