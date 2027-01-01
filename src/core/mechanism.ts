@@ -75,12 +75,23 @@ function depth(m: Machine, arbor: number): number {
 }
 
 /**
- * The arm a pair of meshing wheels turns on, if any. When arms ride on arms it's the outermost
- * one, since that is what moves the two centres round each other.
+ * The arms that really move an arbor's centre, innermost first. An arm that carries something at
+ * its own centre only spins it, so that one doesn't count.
+ */
+function sweptBy(m: Machine, arbor: number): number[] {
+  const { carrier, x, y } = m.arbors[arbor]!;
+  if (carrier === undefined) return [];
+  const rest = sweptBy(m, carrier);
+  return x === 0 && y === 0 ? rest : [...rest, carrier];
+}
+
+/**
+ * The arm a pair of meshing wheels turns on, if any: the one that swings their centres round each
+ * other. When arms ride on arms, that's the outermost.
  */
 function carrierOf(m: Machine, a: Wheel, b: Wheel): number | undefined {
-  const outer = depth(m, a.arbor) >= depth(m, b.arbor) ? a : b;
-  return m.arbors[outer.arbor]!.carrier;
+  const [p, q] = [sweptBy(m, a.arbor), sweptBy(m, b.arbor)];
+  return (p.length >= q.length ? p : q).at(-1);
 }
 
 export function solve(m: Machine): Solution {
@@ -102,7 +113,14 @@ export function solve(m: Machine): Solution {
     rows.push(row);
   };
   pin(m.input, 0);
-  slots.forEach((s, i) => pin(s.to, i + 1));
+  slots.forEach((s, i) => {
+    if (s.offset) return pin(s.to, i + 1);
+    // With no offset the two arbors simply turn together.
+    const row = blank();
+    row[s.to] = add(row[s.to]!, ONE);
+    row[s.from] = sub(row[s.from]!, ONE);
+    rows.push(row);
+  });
   m.arbors.forEach((a, i) => {
     if (a.fixed) pin(i, null);
   });
@@ -143,7 +161,48 @@ export function solve(m: Machine): Solution {
   }
   const loose = pivotRow.indexOf(-1);
   if (loose >= 0) return { ok: false, reason: 'loose', arbor: loose };
-  return { ok: true, rates: pivotRow.map((i) => rows[i]!.slice(count)) };
+  const rates = pivotRow.map((i) => rows[i]!.slice(count));
+  const { ring } = slotOrder(m, rates);
+  if (ring !== null) return { ok: false, reason: 'jammed', arbor: slots[ring]!.to };
+  return { ok: true, rates };
+}
+
+/**
+ * The slots sorted so that each one comes after any that help to turn its pin. `ring` is a slot
+ * that ends up turning its own pin, if there is one.
+ */
+function slotOrder(m: Machine, rates: Rational[][]): { order: number[]; ring: number | null } {
+  const slots = m.slots ?? [];
+  const order: number[] = [];
+  const open = new Set<number>();
+  let ring: number | null = null;
+  const visit = (k: number): void => {
+    if (order.includes(k)) return;
+    if (open.has(k)) {
+      ring ??= k;
+      return;
+    }
+    open.add(k);
+    const { from } = slots[k]!;
+    const { carrier } = m.arbors[from]!;
+    slots.forEach((_, j) => {
+      const turns = (arbor: number): boolean => !isZero(rates[arbor]![j + 1]!);
+      if (turns(from) || (carrier !== undefined && turns(carrier))) visit(j);
+    });
+    order.push(k);
+  };
+  slots.forEach((_, k) => visit(k));
+  return { order, ring };
+}
+
+/** Each arbor's `set`, passed on through any coupling that has no offset. */
+function settings(m: Machine): number[] {
+  const of = (arbor: number, seen: readonly number[]): number => {
+    const own = m.arbors[arbor]!.set ?? 0;
+    const link = m.slots?.find((s) => s.to === arbor && !s.offset);
+    return link && !seen.includes(link.from) ? own + of(link.from, [...seen, arbor]) : own;
+  };
+  return m.arbors.map((_, i) => of(i, []));
 }
 
 /** How far a slotted arbor runs ahead of its pin, in radians. */
@@ -174,19 +233,20 @@ export function makePoser(m: Machine, rates: Rational[][]): Poser {
   const sources = 1 + slots.length;
   const rate = rates.map((row) => Float64Array.from(row, toNumber));
   const source = new Float64Array(sources);
+  const set = settings(m);
+  const { order: slotsInOrder } = slotOrder(m, rates);
 
   const sum = (arbor: number): number => {
     const row = rate[arbor]!;
     let v = 0;
     for (let k = 0; k < sources; k++) v += row[k]! * source[k]!;
-    return v + (m.arbors[arbor]!.set ?? 0);
+    return v + set[arbor]!;
   };
 
   const angles = (turns: number, out: Float64Array): void => {
     source.fill(0);
     source[0] = turns * TAU;
-    // Slots are listed in driving order, so each pin's angle depends only on earlier sources.
-    for (let k = 0; k < slots.length; k++) {
+    for (const k of slotsInOrder) {
       const s = slots[k]!;
       const c = m.arbors[s.from]!.carrier;
       const pinAngle = sum(s.from);
@@ -282,10 +342,11 @@ function ringPhase(a: Wheel, rotationA: number, b: Wheel, bearing: number): numb
 export function averageRates(m: Machine): Rational[] | null {
   const s = solve(m);
   if (!s.ok) return null;
-  const source: Rational[] = [ONE];
+  const slots = m.slots ?? [];
+  const source: Rational[] = [ONE, ...slots.map(() => ZERO)];
   const mean = (arbor: number): Rational =>
     source.reduce((v, x, k) => add(v, mul(s.rates[arbor]![k]!, x)), ZERO);
-  for (const slot of m.slots ?? []) source.push(mean(slot.from));
+  for (const k of slotOrder(m, s.rates).order) source[k + 1] = mean(slots[k]!.from);
   return m.arbors.map((_, i) => mean(i));
 }
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { makePoser, solve, speedOf, type Machine } from './mechanism';
+import { averageRates, makePoser, solve, speedOf, type Machine } from './mechanism';
 import { toNumber, toString } from './rational';
 
 const at = (x: number, y = 0) => ({ x, y });
@@ -111,6 +111,29 @@ describe('arms that ride on arms', () => {
   });
 });
 
+describe('an arm that carries something at its own centre', () => {
+  it('is ignored when choosing the arm a mesh turns on, because it moves nothing', () => {
+    const speed = (mesh: [number, number]): string =>
+      toString(
+        speedOf(
+          {
+            arbors: [
+              at(0),
+              { ...at(0), carrier: 0, fixed: true },
+              { ...at(0), carrier: 1, fixed: true },
+              { ...at(20), carrier: 0 },
+            ],
+            wheels: [2, 3].map((arbor) => ({ arbor, teeth: 20, layer: 0 })),
+            meshes: [mesh],
+            input: 0,
+          },
+          3,
+        )!,
+      );
+    expect([speed([0, 1]), speed([1, 0])]).toEqual(['2', '2']);
+  });
+});
+
 describe('a closed loop of wheels', () => {
   // Four equal wheels on a rhombus. Only some shapes let all four meshes line up.
   const loop = (angle: number): Machine => {
@@ -165,6 +188,52 @@ describe('pin and slot', () => {
     };
     expect(speedAt(1)).toBeCloseTo(1 / 0.8, 4);
     expect(speedAt(1 + Math.PI)).toBeCloseTo(1 / 1.2, 4);
+  });
+
+  const turned = (m: Machine, turns: number): Float64Array => {
+    const s = solve(m);
+    if (!s.ok) throw new Error(s.reason);
+    const out = new Float64Array(m.arbors.length);
+    makePoser(m, s.rates).angles(turns, out);
+    return out;
+  };
+
+  it('treats a slot with no offset as a plain coupling', () => {
+    const m: Machine = {
+      arbors: [{ ...at(0), set: 0.5 }, at(10), at(0)],
+      wheels: [0, 1, 1, 2].map((arbor, i) => ({ arbor, teeth: 10, layer: i >> 1 })),
+      meshes: [
+        [0, 1],
+        [2, 3],
+      ],
+      slots: [{ from: 0, to: 2, offset: 0, direction: 0 }],
+      input: 0,
+    };
+    // The train and the coupling agree, so nothing jams.
+    expect(averageRates(m)!.map(toString)).toEqual(['1', '-1', '1']);
+    const out = turned(m, 0.2);
+    expect(out[2]).toBeCloseTo(out[0]!, 12);
+  });
+
+  it('doesn’t mind what order the slots are listed in', () => {
+    const slots = [
+      { from: 0, to: 1, offset: 0.2, direction: 0 },
+      { from: 1, to: 2, offset: 0.2, direction: 0 },
+    ];
+    const m: Machine = { arbors: [at(0), at(0), at(0)], wheels: [], meshes: [], slots, input: 0 };
+    const back: Machine = { ...m, slots: [...slots].reverse() };
+    expect(turned(back, 0.125)).toEqual(turned(m, 0.125));
+    expect(turned(m, 0.125)[2]).toBeCloseTo(1.130582, 5);
+    expect(averageRates(back)!.map(toString)).toEqual(['1', '1', '1']);
+  });
+
+  it('jams when slots drive each other in a ring', () => {
+    const slots = [
+      { from: 2, to: 1, offset: 0.2, direction: 0 },
+      { from: 1, to: 2, offset: 0.2, direction: 0 },
+    ];
+    const m: Machine = { arbors: [at(0), at(0), at(0)], wheels: [], meshes: [], slots, input: 0 };
+    expect(solve(m)).toMatchObject({ ok: false, reason: 'jammed' });
   });
 
   it('refuses a slot that would rock instead of turning', () => {
