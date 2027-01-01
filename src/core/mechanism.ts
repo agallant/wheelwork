@@ -33,6 +33,10 @@ export interface Wheel {
   ring?: boolean;
 }
 
+/**
+ * A pin on one arbor pushing a slot on another. Both stay put, or both ride on the same arm. The
+ * slot is the only thing that turns its arbor, though that arbor can go on to drive others.
+ */
 export interface PinSlot {
   /** The arbor with the pin, and the arbor with the slot that the pin pushes round. */
   from: number;
@@ -89,8 +93,24 @@ function check(m: Machine): void {
   if (m.arbors.some((a) => a.carrier !== undefined && m.arbors[a.carrier]!.carrier !== undefined)) {
     throw new RangeError('an arm can’t ride on another arm');
   }
-  if (m.slots?.some((s) => !(s.offset >= 0 && s.offset < 1))) {
-    throw new RangeError('a slot’s offset must be at least 0 and less than 1');
+  if (m.wheels.some((w) => !(w.teeth >= 1))) throw new RangeError('a wheel needs teeth');
+  if (m.meshes.some(([i, j]) => m.wheels[i]!.ring && m.wheels[j]!.ring)) {
+    throw new RangeError('two ring gears can’t mesh');
+  }
+  const turned = new Set<number>();
+  for (const { from, to, offset } of m.slots ?? []) {
+    if (!(offset >= 0 && offset < 1)) {
+      throw new RangeError('a slot’s offset must be at least 0 and less than 1');
+    }
+    // With no offset it's a plain coupling, which can share an arbor with anything that agrees.
+    if (!offset) continue;
+    if (m.arbors[from]!.carrier !== m.arbors[to]!.carrier) {
+      throw new RangeError('a pin and its slot must ride on the same arm, or on none');
+    }
+    if (m.arbors[to]!.fixed || to === m.input || turned.has(to)) {
+      throw new RangeError('a slotted arbor can only be turned by its own slot');
+    }
+    turned.add(to);
   }
 }
 

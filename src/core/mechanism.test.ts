@@ -145,6 +145,20 @@ describe('a closed loop of wheels', () => {
   });
 });
 
+describe('wheels that make no sense', () => {
+  it('are refused', () => {
+    const pair = (change: object): Machine => ({
+      arbors: [at(0), at(10)],
+      wheels: [0, 1].map((arbor) => ({ arbor, teeth: 10, layer: 0, ...change })),
+      meshes: [[0, 1]],
+      input: 0,
+    });
+    for (const m of [pair({ teeth: 0 }), pair({ ring: true })]) {
+      expect(() => solve(m)).toThrow(RangeError);
+    }
+  });
+});
+
 describe('pin and slot', () => {
   const coupled = (offset: number, direction: number): Machine => ({
     arbors: [at(0), at(offset)],
@@ -217,6 +231,36 @@ describe('pin and slot', () => {
     ];
     const m: Machine = { arbors: [at(0), at(0), at(0)], wheels: [], meshes: [], slots, input: 0 };
     expect(solve(m)).toMatchObject({ ok: false, reason: 'jammed' });
+  });
+
+  it('refuses a slotted arbor that something else holds or turns', () => {
+    const fixed = coupled(0.2, 0);
+    fixed.arbors[1]!.fixed = true;
+    const twice = coupled(0.2, 0);
+    twice.slots!.push(twice.slots![0]!);
+    const input: Machine = { ...coupled(0.2, 0), input: 1 };
+    for (const m of [fixed, twice, input]) expect(() => solve(m)).toThrow(RangeError);
+  });
+
+  it('works on an arm only when the pin and the slot both ride on it', () => {
+    const m: Machine = {
+      arbors: [
+        at(0),
+        { ...at(10), carrier: 0 },
+        { ...at(10.2), carrier: 0 },
+        { ...at(0), fixed: true },
+      ],
+      wheels: [3, 1].map((arbor) => ({ arbor, teeth: 10, layer: 0 })),
+      meshes: [[0, 1]],
+      slots: [{ from: 1, to: 2, offset: 0.2, direction: 0 }],
+      input: 0,
+    };
+    expect(averageRates(m)!.map(toString)).toEqual(['1', '2', '2', '0']);
+    // A quarter turn of the arm turns the pin by half, which is a quarter against the arm.
+    expect(turned(m, 0.25)[2]).toBeCloseTo(Math.PI + Math.atan2(0.2, 1), 12);
+    const apart = coupled(0.2, 0);
+    apart.arbors[1]!.carrier = 0;
+    expect(() => solve(apart)).toThrow(RangeError);
   });
 
   it('refuses a slot that would rock instead of turning', () => {
