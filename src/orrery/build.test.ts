@@ -94,6 +94,37 @@ describe('the grand orrery', () => {
     expect(toNumber(s.rates[moon.arbor]![0]!)).toBeCloseTo(13.369, 2);
   });
 
+  it('puts each pin in its slot, and the Moon where its tube points', () => {
+    const fitted = trains(300, true);
+    fitted.moon!.slot = { offset: 0.1, direction: 50 };
+    const o = buildOrrery(fitted, J2000);
+    const s = solve(o.machine);
+    if (!s.ok) throw new Error(s.reason);
+    const poser = makePoser(o.machine, s.rates);
+    const ang = new Float64Array(o.machine.arbors.length);
+    expect(o.machine.slots!.length).toBe(4);
+    for (const turns of [0, 0.4, 3.1]) {
+      poser.angles(turns, ang);
+      for (const { from, to } of o.machine.slots!) {
+        const f = o.fittings.find((x) => x.tubeArbor === to)!;
+        const p = o.machine.arbors[from]!;
+        const x = p.x + f.pinRadius * Math.cos(ang[from]!);
+        const y = p.y + f.pinRadius * Math.sin(ang[from]!);
+        expect(Math.cos(Math.atan2(y, x) - ang[to]!)).toBeCloseTo(1, 12);
+      }
+      const moon = o.fittings.find((f) => f.body === 'moon')!;
+      expect(ang[moon.arbor]).toBeCloseTo(ang[moon.tubeArbor]!, 9);
+    }
+    expect(Math.max(...o.machine.wheels.map((w) => w.layer))).toBe(o.relay);
+  });
+
+  it('treats a slot with no offset as a plain coupling', () => {
+    const plain = trains(25, false);
+    const slotted = structuredClone(plain);
+    slotted.mars!.slot = { offset: 0, direction: 336 };
+    expect(buildOrrery(slotted, J2000)).toEqual(buildOrrery(plain, J2000));
+  });
+
   it('works with nothing fitted but the Earth that comes with the frame', () => {
     const o = buildOrrery({}, J2000);
     expect(o.fittings.map((f) => f.body)).toEqual(['earth']);

@@ -5,7 +5,7 @@
  */
 import { COMMISSIONS } from '../src/game/commissions';
 import { PLATES } from '../src/game/plates';
-import { mostAccurate, thriftiest, type Found } from '../src/game/solver';
+import { allowFor, mostAccurate, thriftiest, type Found } from '../src/game/solver';
 import { targetRate } from '../src/game/score';
 
 const show = (f: Found | null): string =>
@@ -15,7 +15,7 @@ const show = (f: Found | null): string =>
 
 for (const c of COMMISSIONS) {
   if (c.goals.length > 1) continue;
-  const g = c.goals[0]!;
+  const g = allowFor(c.goals[0]!);
   const first = c.stars[0];
   const need = first.kind === 'years' ? first.years : Infinity;
   const second = c.stars[1];

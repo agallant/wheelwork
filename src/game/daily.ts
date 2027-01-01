@@ -194,7 +194,7 @@ export interface DailyCommission extends Commission {
   date: string;
   /** The only tooth counts on today's rack. */
   rack: number[];
-  /** Years the best possible machine from this rack would last. */
+  /** Years the best machine with two pairs from this rack would last. Longer trains can beat it. */
   bestYears: number;
 }
 

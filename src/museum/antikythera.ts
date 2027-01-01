@@ -129,6 +129,10 @@ function cross(p: Point, r: number, q: Point, s: number, side: 1 | -1): Point | 
  */
 export const SLOT = 1.1 / 9.6;
 export const PIN_AT = 15;
+/** Both of the Moon's small wheels sit this far from the turntable's centre... */
+const OUT = gap('e5', 'k1');
+/** ...so the slotted one is further round, in degrees, by enough to leave the right offset. */
+const ROUND = (360 / Math.PI) * Math.asin((SLOT * PIN_AT) / (2 * OUT));
 
 /** Places every shaft. Null if the plan can't be built. */
 export function places(plan: Plan): Record<string, Point> | null {
@@ -148,8 +152,8 @@ export function places(plan: Plan): Record<string, Point> | null {
     d,
     eIn: e,
     table: e,
-    k1: [50, 0],
-    k2: [50, 0],
+    k1: [OUT, 0],
+    k2: from([0, 0], OUT, ROUND),
     eOut: e,
     moon: b,
     l,
@@ -208,11 +212,13 @@ export function clearance(at: Record<string, Point>): number {
 export function antikythera(d2: number): { machine: Machine; wheels: readonly WheelName[] } {
   const at = places(PLAN)!;
   const wheels = Object.keys(WHEELS) as WheelName[];
+  // From one point on a circle to another, the way is square to the radius halfway between.
+  const direction = ((90 + ROUND / 2) * Math.PI) / 180;
   const index = (w: WheelName): number => wheels.indexOf(w);
   const machine: Machine = {
     arbors: NAMES.map((name) => ({
       name,
-      x: at[name]![0] + (name === 'k2' ? SLOT * PIN_AT : 0),
+      x: at[name]![0],
       y: at[name]![1],
       carrier: name === 'k1' || name === 'k2' ? arborIndex('table') : undefined,
     })),
@@ -226,7 +232,7 @@ export function antikythera(d2: number): { machine: Machine; wheels: readonly Wh
       };
     }),
     meshes: MESHES.map(([p, q]) => [index(p), index(q)]),
-    slots: [{ from: arborIndex('k1'), to: arborIndex('k2'), offset: SLOT, direction: 0 }],
+    slots: [{ from: arborIndex('k1'), to: arborIndex('k2'), offset: SLOT, direction }],
     input: arborIndex('b'),
   };
   return { machine, wheels };

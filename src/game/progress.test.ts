@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { closestTrain } from '../core/approx';
-import { addMesh, addWheel, emptyBench, ROOT, setHand } from './bench';
+import { addMesh, addWheel, emptyBench, MAX_ARBORS, ROOT, setHand, type Bench } from './bench';
 import { commissionById, COMMISSIONS } from './commissions';
 import { BODIES, dailyCommission, dateKey, daysBetween } from './daily';
 import { award } from './hallmarks';
@@ -20,7 +20,7 @@ import {
   type Save,
 } from './progress';
 import { judge } from './score';
-import { buildFound } from './solver';
+import { bestSlot, buildFound } from './solver';
 
 const spit = commissionById('spit')!;
 const pair = (a: number, b: number, goal = 'spit') =>
@@ -76,6 +76,17 @@ describe('getting paid', () => {
     expect(settleCommission(b.save, mars, best, judge(mars, best)).reward.fitted).toBe('mars');
   });
 
+  it('wants a hand on something that was built, not on the drive arbor', () => {
+    for (const id of ['paradox', 'sun']) {
+      const c = commissionById(id)!;
+      const goal = c.goals[0]!;
+      const bare = setHand(emptyBench(), goal.id, ROOT, c.slot ? bestSlot(goal) : undefined);
+      const r = judge(c, bare);
+      expect(r.goals[0]!.status).toBe('no-hand');
+      expect(r.stars).toEqual([false, false, false]);
+    }
+  });
+
   it('sells each thing once, and never on credit', () => {
     const rich = { ...newSave(), guineas: 100 };
     const s = buy(rich, 'plates', 'hindley', 60)!;
@@ -97,6 +108,29 @@ describe('saving', () => {
   it('survives a round trip', () => {
     const s = deliver(newSave(), 12, 24).save;
     expect(parseSave(JSON.stringify(s))).toEqual(JSON.parse(JSON.stringify(s)));
+  });
+
+  it('keeps the biggest bench that can be built, and its train', () => {
+    const mars = commissionById('mars')!;
+    let b: Bench = { ...emptyBench(12) };
+    for (let i = 0; i < MAX_ARBORS + 5; i++) b = addMesh(b, b.arbors.at(-1)!.id, 0, 12);
+    expect(b.arbors.length).toBe(MAX_ARBORS);
+    expect(addMesh(b, ROOT, 0, 12)).toBe(b);
+    b = setHand(b, mars.goals[0]!.id, b.arbors.at(-1)!.id);
+    const won = { ...judge(mars, b), accepted: true };
+    const { save } = settleCommission(newSave(), mars, b, won);
+    const back = parseSave(JSON.stringify(save))!;
+    expect(back.benches.mars).toEqual(JSON.parse(JSON.stringify(b)));
+    expect(back.orrery.mars!.pairs.length).toBe(MAX_ARBORS - 1);
+  });
+
+  it('puts wheels back in order, so that new ones go on the right layer', () => {
+    const b = addWheel(emptyBench(12), ROOT, 14);
+    const mixed = structuredClone(b);
+    mixed.arbors[0]!.wheels.reverse();
+    const back = parseSave(JSON.stringify({ ...newSave(), benches: { spit: mixed } }))!;
+    expect(back.benches.spit).toEqual(b);
+    expect(isBench(addWheel(back.benches.spit!, ROOT, 16))).toBe(true);
   });
 
   it('rejects files that are not saves', () => {
@@ -189,10 +223,17 @@ describe('daily commission', () => {
     const result = judge(c, bench);
     const { save } = settleDaily(newSave(), c, bench, result);
     expect(save.guineas).toBe(45);
-    const attempt = { commission: c, bench, result, bestPossible: c.bestYears };
+    const attempt = { commission: c, bench, result, bestPair: c.bestYears };
     const { fresh, save: stamped } = award(save, c.date, attempt);
     expect(fresh.map((h) => h.id)).toContain('perfect');
     expect(award(stamped, c.date, attempt).fresh).toEqual([]);
+    // A daily machine counts towards the hallmarks for lasting, unless it's exact.
+    const lasting = (years: number): string[] => {
+      const daily = { [c.date]: { ...save.daily[c.date]!, years } };
+      return award({ ...newSave(), daily }, c.date, null).fresh.map((h) => h.id);
+    };
+    expect(lasting(1500)).toEqual(['century', 'millennium']);
+    expect(lasting(FOREVER)).toEqual([]);
   });
 });
 

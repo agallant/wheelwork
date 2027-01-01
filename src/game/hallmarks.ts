@@ -11,8 +11,8 @@ export interface Attempt {
   commission: Commission;
   bench: Bench;
   result: Result;
-  /** Years the best possible daily machine would last, when this was a daily. */
-  bestPossible?: number;
+  /** Years the best daily machine with two pairs would last, when this was a daily. */
+  bestPair?: number;
 }
 
 export interface Hallmark {
@@ -26,7 +26,9 @@ const chapterDone = (s: Save, id: string): boolean =>
   COMMISSIONS.filter((c) => c.chapter === id).every((c) => isDone(s, c.id));
 /** Never going wrong doesn't count: an exact ratio is a different sort of job. */
 const lasted = (s: Save, years: number): boolean =>
-  Object.values(s.bestYears).some((y) => y !== FOREVER && y >= years);
+  [...Object.values(s.bestYears), ...Object.values(s.daily).map((d) => d.years)].some(
+    (y) => y !== FOREVER && y >= years,
+  );
 
 export const HALLMARKS: readonly Hallmark[] = [
   {
@@ -107,12 +109,10 @@ export const HALLMARKS: readonly Hallmark[] = [
   },
   {
     id: 'perfect',
-    name: 'None better',
-    how: 'Find the most accurate machine a daily rack can make.',
+    name: 'Well matched',
+    how: 'Make a daily machine at least as accurate as the best that two pairs can do.',
     earned: (_s, _t, a) =>
-      a?.bestPossible !== undefined &&
-      a.result.accepted &&
-      a.result.years >= a.bestPossible * 0.999,
+      a?.bestPair !== undefined && a.result.accepted && a.result.years >= a.bestPair * 0.999,
   },
   {
     id: 'all',

@@ -3,8 +3,16 @@
  * thresholds come from here, and the tests use it to prove that every star can be earned.
  */
 import { closestTrain, thriftiestTrain, type Train } from '../core/approx';
-import { addMesh, addWheel, emptyBench, ROOT, setHand, type Bench } from './bench';
-import { targetRate, type Goal, type Job } from './score';
+import {
+  addMesh,
+  addWheel,
+  emptyBench,
+  ROOT,
+  setHand,
+  type Bench,
+  type SlotSetting,
+} from './bench';
+import { targetRate, unevenError, type Goal, type Job } from './score';
 
 export interface Found {
   train: Train;
@@ -72,6 +80,29 @@ export function thriftiest(
     if (!best || found.teeth < best.teeth) best = found;
   }
   return best;
+}
+
+/** The pin-and-slot setting that fits an uneven orbit best, on the steps the bench offers. */
+export function bestSlot(goal: Goal): SlotSetting {
+  let best = { offset: 0, direction: 0 };
+  let err = Infinity;
+  const direction = Math.round(goal.uneven!.perihelion);
+  for (let i = 0; i <= 250; i++) {
+    const slot = { offset: i * 0.002, direction };
+    const e = Math.max(...unevenError(goal, slot).map(Math.abs));
+    if (e < err) [err, best] = [e, slot];
+  }
+  return best;
+}
+
+/**
+ * The goal to give the searches above. A slotted hand spends part of its tolerance on the shape of
+ * the orbit, which leaves less for drift.
+ */
+export function allowFor(goal: Goal): Goal {
+  if (!goal.uneven) return goal;
+  const stray = Math.max(...unevenError(goal, bestSlot(goal)).map(Math.abs));
+  return { ...goal, tolerance: goal.tolerance - stray * goal.perTurn };
 }
 
 /** Builds a found train on an empty bench and fits the hand. */

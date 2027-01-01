@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { averageRates, solve } from '../core/mechanism';
+import { averageRates, makePoser, solve } from '../core/mechanism';
 import { rat, toNumber } from '../core/rational';
 import { buildOrrery } from '../orrery/build';
 import { J2000, orbit } from '../sky/ephemeris';
-import { antikythera, arborIndex, clearance, PLAN, places } from './antikythera';
+import { antikythera, arborIndex, clearance, PIN_AT, PLAN, places } from './antikythera';
 import { EXHIBITS, ferguson, huygens, watt } from './exhibits';
 
 describe('the museum', () => {
@@ -57,12 +57,27 @@ describe('the museum', () => {
   it('leaves room round every Antikythera wheel, and sets each pair at the right distance', () => {
     expect(clearance(places(PLAN)!)).toBeGreaterThan(1);
     const { machine: m } = antikythera(127);
-    for (const [i, j] of m.meshes) {
-      const [p, q] = [m.wheels[i]!, m.wheels[j]!];
-      const [a, b] = [m.arbors[p.arbor]!, m.arbors[q.arbor]!];
-      // The Moon's small wheels are placed on the turntable, so measure them from its centre.
-      const d = a.carrier !== b.carrier ? 50 : Math.hypot(a.x - b.x, a.y - b.y);
-      expect(d).toBeCloseTo((p.teeth + q.teeth) / 2, 6);
+    const s = solve(m);
+    if (!s.ok) throw new Error(s.reason);
+    const poser = makePoser(m, s.rates);
+    const ang = new Float64Array(m.arbors.length);
+    const pos = new Float64Array(m.arbors.length * 2);
+    const between = (a: number, b: number): [number, number] => [
+      pos[b * 2]! - pos[a * 2]!,
+      pos[b * 2 + 1]! - pos[a * 2 + 1]!,
+    ];
+    for (const turns of [0, 0.3, 2.7, 11]) {
+      poser.angles(turns, ang);
+      poser.positions(ang, pos);
+      for (const [i, j] of m.meshes) {
+        const [p, q] = [m.wheels[i]!, m.wheels[j]!];
+        expect(Math.hypot(...between(p.arbor, q.arbor))).toBeCloseTo((p.teeth + q.teeth) / 2, 6);
+      }
+      // The pin really is in the slot.
+      const { from, to } = m.slots![0]!;
+      const [x, y] = between(to, from);
+      const pin = Math.atan2(y + PIN_AT * Math.sin(ang[from]!), x + PIN_AT * Math.cos(ang[from]!));
+      expect(Math.cos(pin - ang[to]!)).toBeCloseTo(1, 12);
     }
   });
 });
