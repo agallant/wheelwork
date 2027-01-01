@@ -24,6 +24,7 @@ export interface Hallmark {
 
 const chapterDone = (s: Save, id: string): boolean =>
   COMMISSIONS.filter((c) => c.chapter === id).every((c) => isDone(s, c.id));
+/** Never going wrong doesn't count: an exact ratio is a different sort of job. */
 const lasted = (s: Save, years: number): boolean =>
   Object.values(s.bestYears).some((y) => y !== FOREVER && y >= years);
 
@@ -49,19 +50,19 @@ export const HALLMARKS: readonly Hallmark[] = [
   {
     id: 'century',
     name: 'Centenarian',
-    how: 'Build a clock that stays true for 100 years.',
+    how: 'Build a clock that takes 100 years or more to go wrong.',
     earned: (s) => lasted(s, 100),
   },
   {
     id: 'millennium',
     name: 'Good for a thousand',
-    how: 'Build a clock that stays true for 1,000 years.',
+    how: 'Build a clock that takes 1,000 years or more to go wrong.',
     earned: (s) => lasted(s, 1000),
   },
   {
     id: 'deep',
     name: 'Deep time',
-    how: 'Build a clock that stays true for 100,000 years.',
+    how: 'Build a clock that takes 100,000 years or more to go wrong.',
     earned: (s) => lasted(s, 100000),
   },
   {
@@ -90,7 +91,7 @@ export const HALLMARKS: readonly Hallmark[] = [
     id: 'kepler',
     name: 'Kepler’s apprentice',
     how: 'Fit four planets with a pin and slot.',
-    earned: (s) => Object.values(s.orrery).filter((t) => t.slot).length >= 4,
+    earned: (s) => PLANETS.filter((p) => s.orrery[p]?.slot).length >= 4,
   },
   {
     id: 'curator',

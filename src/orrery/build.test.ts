@@ -99,4 +99,13 @@ describe('the grand orrery', () => {
     expect(o.fittings.map((f) => f.body)).toEqual(['earth']);
     expect(solve(o.machine).ok).toBe(true);
   });
+
+  it('keeps the plain Earth when the player’s own train won’t go in', () => {
+    // A last wheel of six teeth is too small to go round the Earth's tube.
+    const earth: FittedTrain = { pairs: [[400, 6]], years: 1 };
+    const o = buildOrrery({ ...trains(25, false), earth }, J2000);
+    expect(o.left).toEqual(['earth']);
+    expect(o.fittings.map((f) => f.body)).toEqual(TUBES);
+    expect(solve(o.machine).ok).toBe(true);
+  });
 });

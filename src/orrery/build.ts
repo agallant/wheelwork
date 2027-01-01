@@ -221,19 +221,22 @@ export function buildOrrery(
   let moonTube = -1;
 
   TUBES.forEach((body, tube) => {
-    const train = body === 'earth' ? (trains.earth ?? PLAIN_EARTH) : trains[body];
-    if (!train) return;
-    const { pairs, slot } = train;
     const radius = tubeRadius(tube);
     const pinRadius = radius + 7;
-    const shift = slot ? slot.offset * pinRadius : 0;
-    const direction = (slot?.direction ?? 0) * RAD;
-    const end: Point = [shift * Math.cos(direction), shift * Math.sin(direction)];
-    const storey = layStorey(pairs, end, radius, tube % 2 ? 1 : -1);
-    if (!storey) {
-      left.push(body);
-      return;
-    }
+    const place = ({ pairs, slot }: FittedTrain) => {
+      const shift = slot ? slot.offset * pinRadius : 0;
+      const direction = (slot?.direction ?? 0) * RAD;
+      const end: Point = [shift * Math.cos(direction), shift * Math.sin(direction)];
+      const storey = layStorey(pairs, end, radius, tube % 2 ? 1 : -1);
+      return storey && { pairs, slot, direction, end, storey };
+    };
+    const train = trains[body];
+    let placed = train ? place(train) : null;
+    if (train && !placed) left.push(body);
+    // There's always an Earth, because the Moon rides on its arm.
+    if (!placed && body === 'earth') placed = place(PLAIN_EARTH);
+    if (!placed) return;
+    const { pairs, slot, direction, end, storey } = placed;
 
     const layers = pairLayers(pairs);
     const depth = layers.at(-1)! + 1;

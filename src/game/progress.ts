@@ -134,7 +134,9 @@ export function settleCommission(
   let fitted: OrreryBody | null = null;
   const hand = c.goals[0] && bench.hands[c.goals[0].id];
   if (c.orrery && hand && hand.arbor !== ROOT) {
-    const train: FittedTrain = { pairs: trainTo(bench, hand.arbor), slot: hand.slot, years };
+    // A slot with no offset is only a coupling, so it counts as a plain train.
+    const slot = hand.slot?.offset ? hand.slot : undefined;
+    const train: FittedTrain = { pairs: trainTo(bench, hand.arbor), slot, years };
     const old = s.orrery[c.orrery];
     // A pin and slot follows the real orbit more closely than any plain train can.
     const upgrade = !old || (!!train.slot && !old.slot);
