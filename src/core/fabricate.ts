@@ -12,11 +12,20 @@ export interface Cutting {
   thickness: number;
 }
 
+export interface PlanArbor {
+  x: number;
+  y: number;
+  reach: number;
+  label: string;
+  /** Held from a second plate above, because a wheel is in the way below. */
+  hung: boolean;
+}
+
 export interface Blueprint {
   /** Teeth of every wheel to make, repeats included. */
   wheels: readonly number[];
-  /** Arbor centres in modules. */
-  arbors: readonly { x: number; y: number; label: string }[];
+  /** Arbor centres and how far their wheels reach, in modules. */
+  arbors: readonly PlanArbor[];
 }
 
 type Point = [number, number];
@@ -91,7 +100,6 @@ export function toSvg(plan: Blueprint, c: Cutting): string {
     ].join('');
   });
 
-  // The plate with a hole for each arbor, at exactly the right distances apart.
   const sheet = (w: number, h: number, plate: string): string =>
     `<svg xmlns="http://www.w3.org/2000/svg" width="${f(w)}mm" height="${f(h)}mm" viewBox="0 0 ${f(w)} ${f(h)}">
 <style>.cut{fill:none;stroke:#f00;stroke-width:0.1}.mark{fill:none;stroke:#00f;stroke-width:0.1;font-family:sans-serif;text-anchor:middle}</style>
@@ -99,28 +107,45 @@ ${wheels.join('\n')}
 ${plate}</svg>
 `;
   if (!plan.arbors.length) return sheet(width, height, '');
-  const xs = plan.arbors.map((a) => a.x * c.module);
-  const ys = plan.arbors.map((a) => a.y * c.module);
+  // The plate with a hole for each arbor, at exactly the right distances apart. Hung arbors go in
+  // a second plate the same size. Posts through the corners, clear of every wheel, hold the two
+  // in line.
+  const two = plan.arbors.some((a) => a.hung);
   const edge = Math.max(8, c.bore * 2);
-  const left = Math.min(...xs) - edge;
-  const top = Math.min(...ys) - edge;
-  const w = Math.max(...xs) - left + edge;
-  const h = Math.max(...ys) - top + edge;
-  const [ox, oy] = [MARGIN - left, height + MARGIN - top];
-  const plate = [
-    `<rect class="cut" x="${f(MARGIN)}" y="${f(height + MARGIN)}" width="${f(w)}" height="${f(h)}" rx="3"/>`,
-    ...plan.arbors.map((a, i) => {
-      const [x, y] = [ox + xs[i]!, oy + ys[i]!];
-      return (
-        `<circle class="cut" cx="${f(x)}" cy="${f(y)}" r="${f(hole)}"/>` +
-        text(x, y + c.bore / 2 + 3.5, 3, a.label)
-      );
-    }),
+  const spread = (k: 'x' | 'y'): [number, number] => [
+    Math.min(...plan.arbors.map((a) => (a[k] - (two ? a.reach : 0)) * c.module)) - edge,
+    Math.max(...plan.arbors.map((a) => (a[k] + (two ? a.reach : 0)) * c.module)) + edge,
   ];
+  const [left, right] = spread('x');
+  const [top, bottom] = spread('y');
+  const [w, h] = [right - left, bottom - top];
+  const plate = (arbors: readonly PlanArbor[], name: string, y0: number): string => {
+    const drill = (x: number, y: number): string =>
+      `<circle class="cut" cx="${f(x)}" cy="${f(y)}" r="${f(hole)}"/>`;
+    const [l, r, t, b] = [
+      MARGIN + edge / 2,
+      MARGIN + w - edge / 2,
+      y0 + edge / 2,
+      y0 + h - edge / 2,
+    ];
+    return [
+      `<g><rect class="cut" x="${f(MARGIN)}" y="${f(y0)}" width="${f(w)}" height="${f(h)}" rx="3"/>`,
+      ...arbors.map((a) => {
+        const [x, y] = [MARGIN - left + a.x * c.module, y0 - top + a.y * c.module];
+        return drill(x, y) + text(x, y + c.bore / 2 + 3.5, 3, a.label);
+      }),
+      two ? drill(l, t) + drill(r, t) + drill(l, b) + drill(r, b) : '',
+      two ? text(MARGIN + w / 2, y0 + 5, 4, name) : '',
+      '</g>\n',
+    ].join('');
+  };
+  const standing = plan.arbors.filter((a) => !a.hung);
+  const hung = plan.arbors.filter((a) => a.hung);
   return sheet(
     Math.max(width, w + 2 * MARGIN),
-    height + h + 2 * MARGIN,
-    `<g>${plate.join('')}</g>\n`,
+    height + (h + MARGIN) * (two ? 2 : 1) + MARGIN,
+    plate(standing, 'Bottom plate', height + MARGIN) +
+      (two ? plate(hung, 'Top plate', height + h + 2 * MARGIN) : ''),
   );
 }
 

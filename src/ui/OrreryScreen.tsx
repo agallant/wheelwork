@@ -154,6 +154,11 @@ export function OrreryScreen() {
     if (reducedMotion.value) setSpeed(0);
   }, [reducedMotion.value]);
 
+  // While it runs, the numbers only change a few times a second. Catch up when it stops.
+  useEffect(() => {
+    if (!speed) report();
+  }, [speed]);
+
   const turnTo = (to: number): void => {
     machine.current?.pose(clamp(to));
     report();
