@@ -173,6 +173,35 @@ export function inspect(b: Bench): { clashes: [number, number][]; support: Map<n
 
 export const collisions = (b: Bench): [number, number][] => inspect(b).clashes;
 
+/**
+ * The thickest arbor there's room for, in modules, when the machine is made for real. It has to
+ * fit inside every wheel, pass the wheels of other arbors, and not run into another arbor.
+ */
+export function arborRoom(b: Bench): number {
+  const pos = positions(b);
+  const { support } = inspect(b);
+  // The layers a shaft passes through: up from the plate, or down from the bridge.
+  const span = (a: BenchArbor): [number, number] =>
+    support.get(a.id) === 'above' ? [bottomLayer(a), Infinity] : [-Infinity, topLayer(a)];
+  let room = Infinity;
+  for (const p of b.arbors) {
+    const [low, high] = span(p);
+    for (const w of p.wheels) room = Math.min(room, w.teeth - 2.5);
+    for (const q of b.arbors) {
+      if (p === q) continue;
+      const [[px, py], [qx, qy]] = [pos.get(p.id)!, pos.get(q.id)!];
+      const d = Math.hypot(px - qx, py - qy);
+      const [from, to] = span(q);
+      if (low <= to && from <= high) room = Math.min(room, d);
+      for (const w of q.wheels) {
+        if (w.layer < low || w.layer > high || meshes(p, q, w.layer)) continue;
+        room = Math.min(room, 2 * (d - tipRadius(w.teeth)));
+      }
+    }
+  }
+  return room;
+}
+
 const meshes = (p: BenchArbor, q: BenchArbor, layer: number): boolean =>
   (q.from?.arbor === p.id && q.from.layer === layer) ||
   (p.from?.arbor === q.id && p.from.layer === layer);
