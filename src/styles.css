@@ -1043,6 +1043,167 @@ input[type='range'] {
   }
 }
 
+/* -------------------------------------------------------------------------------- Grand orrery */
+
+.orrery-date {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+.orrery-day {
+  font-family: var(--display);
+  font-size: 1.5rem;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.orrery-date input {
+  width: 9.5rem;
+  min-height: 44px;
+  padding: 0 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bench-2);
+  color: inherit;
+  font: inherit;
+}
+.speeds {
+  display: grid;
+  min-height: 46px;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.speeds button {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: var(--bench-2);
+  cursor: pointer;
+}
+.speeds button + button {
+  border-left: 1px solid var(--line);
+}
+.speeds [aria-pressed='true'] {
+  background: var(--brass);
+  color: #22180a;
+  font-weight: 700;
+}
+.speeds button:focus-visible {
+  outline-offset: -3px;
+}
+.bodies {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.bodies li {
+  display: grid;
+  grid-template-columns: 16px 5rem 1fr auto;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 48px;
+}
+.bodies .btn {
+  min-height: 44px;
+  padding: 0 0.9rem;
+}
+.body-note {
+  color: var(--muted);
+  font-size: 1rem;
+  line-height: 1.2;
+}
+.body-off {
+  color: var(--brass);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.body-off.ok {
+  color: var(--verdigris);
+}
+.body-off.far {
+  color: var(--oxide);
+}
+.globe {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #b9b3a4;
+}
+.globe.mercury {
+  background: #8f8072;
+}
+.globe.venus {
+  background: #ecd59b;
+}
+.globe.earth {
+  background: #4c83c9;
+}
+.globe.mars {
+  background: #c9603a;
+}
+.globe.jupiter {
+  background: #d8a878;
+}
+.globe.saturn {
+  background: #e0c278;
+}
+
+/* --------------------------------------------------------------------------------------- Museum */
+
+.exhibits {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+  gap: 2rem 2.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.exhibits li {
+  display: grid;
+  gap: 0.5rem;
+  align-content: start;
+  justify-items: start;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+}
+.exhibits h2 {
+  font-size: 1.75rem;
+}
+.exhibits .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 0.25rem;
+}
+.exhibit-when {
+  color: var(--brass);
+}
+.found strong {
+  color: var(--verdigris);
+}
+.readouts {
+  display: grid;
+  margin: 0;
+}
+.readouts div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.2rem 0;
+  border-bottom: 1px solid #35525a80;
+}
+.readouts dt {
+  color: var(--muted);
+}
+.readouts dd {
+  margin: 0;
+  text-align: right;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
 /* -------------------------------------------------------------------------------- Test of Time */
 
 .trial {

@@ -2,6 +2,7 @@ import { dailyCommission } from '../game/daily';
 import { HALLMARKS } from '../game/hallmarks';
 import { nextCommission, rankFor, starCount, streak, totalStars } from '../game/progress';
 import { CHAPTERS, COMMISSIONS } from '../game/commissions';
+import { EXHIBITS } from '../museum/exhibits';
 import { canStore, go, save, today } from '../state';
 import { StarRow } from './icons';
 import { Purse } from './Page';
@@ -17,6 +18,7 @@ export function Home() {
   const dailyStars = s.daily[today.value]?.stars;
   const run = streak(s, today.value);
   const chapter = next && CHAPTERS.find((c) => c.id === next.chapter)!;
+  const fitted = Object.keys(s.orrery).length;
 
   return (
     <main class="home">
@@ -77,6 +79,16 @@ export function Home() {
             Commissions
             <small>
               {COMMISSIONS.filter((c) => starCount(s.stars[c.id])).length} of {COMMISSIONS.length}
+            </small>
+          </button>
+          <button onClick={() => go('orrery')}>
+            Grand orrery
+            <small>{fitted} of 7 fitted</small>
+          </button>
+          <button onClick={() => go('museum')}>
+            Museum
+            <small>
+              {s.restored.length} of {EXHIBITS.length} restored
             </small>
           </button>
           <button onClick={() => go('shop')}>

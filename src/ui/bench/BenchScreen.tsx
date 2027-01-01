@@ -30,6 +30,7 @@ import { criterion, period } from '../format';
 import { Icon, StarRow } from '../icons';
 import { Letter } from '../Letter';
 import { Stage, type Show, type StageHandle } from '../Stage';
+import { CutSheet } from './CutSheet';
 import { Notebook } from './Notebook';
 import { BenchShow, type Selection } from './show';
 import { SlotPanel } from './SlotPanel';
@@ -56,7 +57,7 @@ export function BenchScreen({ commission, onNext, extra }: Props) {
   const [bench, setBench] = useState<Bench>(() => save.peek().benches[c.id] ?? emptyBench());
   const [history, setHistory] = useState<Bench[]>([]);
   const [selected, setSelected] = useState<Selection | null>({ arbor: ROOT, layer: null });
-  const [open, setOpen] = useState<'letter' | 'notebook' | null>(
+  const [open, setOpen] = useState<'letter' | 'notebook' | 'cut' | null>(
     save.peek().benches[c.id] ? null : 'letter',
   );
   const [outcome, setOutcome] = useState<Outcome | null>(null);
@@ -305,6 +306,11 @@ export function BenchScreen({ commission, onNext, extra }: Props) {
             Test of Time
           </button>
         </div>
+        {bench.arbors.length > 1 && (
+          <button class="btn quiet" onClick={() => setOpen('cut')}>
+            Cut or print this machine
+          </button>
+        )}
       </section>
 
       {outcome && (
@@ -322,6 +328,9 @@ export function BenchScreen({ commission, onNext, extra }: Props) {
         />
       )}
       {open === 'letter' && <Letter commission={c} onClose={() => setOpen(null)} />}
+      {open === 'cut' && (
+        <CutSheet bench={bench} name={c.id} arm={!!c.arm} onClose={() => setOpen(null)} />
+      )}
       {open === 'notebook' && <Notebook job={c} counts={counts} onClose={() => setOpen(null)} />}
     </main>
   );

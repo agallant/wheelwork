@@ -9,6 +9,9 @@ import { Commissions } from './Commissions';
 import { Daily } from './Daily';
 import { Hallmarks } from './Hallmarks';
 import { Home } from './Home';
+import { EXHIBITS } from '../museum/exhibits';
+import { ExhibitScreen, Museum } from './Museum';
+import { OrreryScreen } from './OrreryScreen';
 import { Settings } from './Settings';
 import { Shop } from './Shop';
 
@@ -29,6 +32,12 @@ function screen(path: readonly string[]): ComponentChildren {
           onNext={next && next.id !== c.id ? () => go(`bench/${next.id}`) : undefined}
         />
       );
+    }
+    case 'orrery':
+      return <OrreryScreen />;
+    case 'museum': {
+      const exhibit = EXHIBITS.find((e) => e.id === id);
+      return exhibit ? <ExhibitScreen key={exhibit.id} exhibit={exhibit} /> : <Museum />;
     }
     case 'daily':
       return <Daily />;
