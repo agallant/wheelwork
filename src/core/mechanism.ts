@@ -14,7 +14,7 @@ export interface Arbor {
   /** Position in module units: in the room, or in the frame of `carrier` when it rides on one. */
   x: number;
   y: number;
-  /** Index of the arbor whose arm carries this one round. */
+  /** Index of the arbor whose arm carries this one round. An arm can't ride on another arm. */
   carrier?: number;
   /** Bolted to the frame, so it never turns. */
   fixed?: boolean;
@@ -68,64 +68,38 @@ export type Solution =
   /** `jammed`: two routes disagree about an arbor's speed. `loose`: nothing drives the arbor. */
   | { ok: false; reason: 'jammed' | 'loose'; arbor: number };
 
-/** How many arms an arbor rides on, one on top of another. */
-function depth(m: Machine, arbor: number): number {
-  const c = m.arbors[arbor]!.carrier;
-  return c === undefined ? 0 : 1 + depth(m, c);
-}
-
 /**
- * The arms that really move an arbor's centre, innermost first. An arm that carries something at
- * its own centre only spins it, and one that's bolted down moves nothing, so those don't count.
+ * The arm a pair of meshing wheels turns on, if any. Both wheels ride on it, or one does and the
+ * other sits at its centre: any other pair would be pulled apart as the arm turned.
  */
-function sweptBy(m: Machine, arbor: number): number[] {
-  const { carrier, x, y } = m.arbors[arbor]!;
-  if (carrier === undefined) return [];
-  const rest = sweptBy(m, carrier);
-  return m.arbors[carrier]!.fixed || (x === 0 && y === 0) ? rest : [...rest, carrier];
+function carrierOf(m: Machine, a: number, b: number): number | undefined {
+  const [p, q] = [m.arbors[a]!, m.arbors[b]!];
+  if (p.carrier === q.carrier) return p.carrier;
+  const arm = p.carrier ?? q.carrier!;
+  const still = p.carrier === undefined ? p : q;
+  const { x, y } = m.arbors[arm]!;
+  if (still.carrier !== undefined || Math.hypot(still.x - x, still.y - y) > 1e-6) {
+    throw new RangeError('wheels in mesh must ride on the same arm, or one must be at its centre');
+  }
+  return arm;
 }
 
-/** Where an arbor stands before anything turns. */
-function standing(m: Machine, set: readonly number[], arbor: number): [number, number] {
-  const { carrier, x, y } = m.arbors[arbor]!;
-  if (carrier === undefined) return [x, y];
-  const [cx, cy] = standing(m, set, carrier);
-  const [c, s] = [Math.cos(set[carrier]!), Math.sin(set[carrier]!)];
-  return [cx + x * c - y * s, cy + x * s + y * c];
-}
-
-/**
- * The arm a pair of meshing wheels turns on, if any: the one that swings their centres round each
- * other. The answer doesn't depend on which wheel is given first.
- */
-function carrierOf(m: Machine, set: readonly number[], a: number, b: number): number | undefined {
-  const [p, q] = [sweptBy(m, a), sweptBy(m, b)];
-  const [armA, armB] = [p.at(-1), q.at(-1)];
-  if (armA === undefined || armB === undefined || armA === armB) return armA ?? armB;
-  // Two different arms. If one of them is centred on the other wheel, it's taking its own wheel
-  // round that one.
-  const centred = (arm: number, other: number): boolean => {
-    const [x0, y0] = standing(m, set, arm);
-    const [x1, y1] = standing(m, set, other);
-    return Math.hypot(x0 - x1, y0 - y1) < 1e-6;
-  };
-  const [aRoundB, bRoundA] = [centred(armA, b), centred(armB, a)];
-  if (aRoundB !== bRoundA) return aRoundB ? armA : armB;
-  // Otherwise take the outermost. Arms side by side have to turn together for the wheels to stay
-  // in mesh, so then either will do.
-  if (p.length !== q.length) return p.length > q.length ? armA : armB;
-  return Math.min(armA, armB);
+/** Throws if the machine is a kind that the equations below don't cover. */
+function check(m: Machine): void {
+  if (m.arbors.some((a) => a.carrier !== undefined && m.arbors[a.carrier]!.carrier !== undefined)) {
+    throw new RangeError('an arm can’t ride on another arm');
+  }
+  if (m.slots?.some((s) => !(s.offset >= 0 && s.offset < 1))) {
+    throw new RangeError('a slot’s offset must be at least 0 and less than 1');
+  }
 }
 
 export function solve(m: Machine): Solution {
   const count = m.arbors.length;
   const slots = m.slots ?? [];
-  if (!slots.every((s) => s.offset >= 0 && s.offset < 1)) {
-    throw new RangeError('a slot’s offset must be at least 0 and less than 1');
-  }
+  check(m);
   const sources = 1 + slots.length;
   const width = count + sources;
-  const set = settings(m);
   const rows: Rational[][] = [];
   const blank = (): Rational[] => Array.from({ length: width }, () => ZERO);
 
@@ -158,7 +132,7 @@ export function solve(m: Machine): Solution {
     const nb = a.ring || b.ring ? rat(-b.teeth) : rat(b.teeth);
     row[a.arbor] = add(row[a.arbor]!, na);
     row[b.arbor] = add(row[b.arbor]!, nb);
-    const c = carrierOf(m, set, a.arbor, b.arbor);
+    const c = carrierOf(m, a.arbor, b.arbor);
     if (c !== undefined) row[c] = sub(row[c]!, add(na, nb));
     rows.push(row);
   }
@@ -301,7 +275,8 @@ export function makePoser(m: Machine, rates: Rational[][]): Poser {
 
 /** Arbors sorted so that every carrier comes before what it carries. */
 function carrierOrder(m: Machine): number[] {
-  return m.arbors.map((_, i) => i).sort((a, b) => depth(m, a) - depth(m, b));
+  const rides = (i: number): number => (m.arbors[i]!.carrier === undefined ? 0 : 1);
+  return m.arbors.map((_, i) => i).sort((a, b) => rides(a) - rides(b));
 }
 
 function wheelPhases(
