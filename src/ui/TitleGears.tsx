@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'preact/hooks';
 import { gearPath, meshPhase } from '../core/gear';
+import { reducedMotion } from './motion';
 
 interface Wheel {
   x: number;
@@ -56,8 +57,10 @@ const turn = (w: Wheel, t: number): string =>
 export function TitleGears() {
   const refs = useRef<(SVGPathElement | null)[]>([]);
 
+  const still = reducedMotion.value;
+
   useEffect(() => {
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (still) return;
     let frame = 0;
     const tick = (ms: number): void => {
       TRAIN.forEach((w, i) => refs.current[i]?.setAttribute('transform', turn(w, ms / 1000)));
@@ -65,7 +68,7 @@ export function TitleGears() {
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, []);
+  }, [still]);
 
   return (
     <svg class="title-gears" viewBox={`${X0} ${Y0} ${X1 - X0} ${Y1 - Y0}`} aria-hidden="true">
