@@ -1,23 +1,64 @@
+import type { ComponentChildren } from 'preact';
+import { useEffect, useRef } from 'preact/hooks';
+import { CHAPTERS, commissionById } from '../game/commissions';
+import { chapterOpen, nextCommission } from '../game/progress';
 import { applyUpdate } from '../pwa';
-import { TitleGears } from './TitleGears';
+import { go, route, save } from '../state';
+import { BenchScreen } from './bench/BenchScreen';
+import { Commissions } from './Commissions';
+import { Daily } from './Daily';
+import { Hallmarks } from './Hallmarks';
+import { Home } from './Home';
+import { Settings } from './Settings';
+import { Shop } from './Shop';
+
+function screen(path: readonly string[]): ComponentChildren {
+  const [name, id] = path;
+  switch (name) {
+    case 'commissions':
+      return <Commissions />;
+    case 'bench': {
+      const c = commissionById(id ?? '');
+      const open = CHAPTERS.some((h) => h.id === c?.chapter && chapterOpen(save.value, h));
+      if (!c || !open) return <Commissions />;
+      const next = nextCommission(save.value);
+      return (
+        <BenchScreen
+          key={c.id}
+          commission={c}
+          onNext={next && next.id !== c.id ? () => go(`bench/${next.id}`) : undefined}
+        />
+      );
+    }
+    case 'daily':
+      return <Daily />;
+    case 'shop':
+      return <Shop />;
+    case 'hallmarks':
+      return <Hallmarks />;
+    case 'settings':
+      return <Settings />;
+    default:
+      return <Home />;
+  }
+}
 
 export function App() {
+  const path = route.value;
+  const arrived = useRef(false);
+  useEffect(() => {
+    window.scrollTo(0, 0);
+    // The button that led here is gone, so carry keyboards and screen readers on to the new screen.
+    const main = document.querySelector('main');
+    if (arrived.current && main) {
+      main.tabIndex = -1;
+      main.focus({ preventScroll: true });
+    }
+    arrived.current = true;
+  }, [path.join('/')]);
   return (
     <>
-      <main class="title">
-        <div class="title-main">
-          <TitleGears />
-          <h1>Wheelwork</h1>
-          <p class="lede">
-            Cut gears that keep time with the sky, and see how many centuries pass before they’re
-            wrong.
-          </p>
-          <p class="lede">The workshop opens soon.</p>
-        </div>
-        <p class="build">
-          Build {__BUILD_SHA__} ({__BUILD_LABEL__})
-        </p>
-      </main>
+      {screen(path)}
       <UpdateToast />
     </>
   );
