@@ -328,7 +328,9 @@ export function BenchScreen({ commission, onNext, extra }: Props) {
         />
       )}
       {open === 'letter' && <Letter commission={c} onClose={() => setOpen(null)} />}
-      {open === 'cut' && <CutSheet bench={bench} name={c.id} onClose={() => setOpen(null)} />}
+      {open === 'cut' && (
+        <CutSheet bench={bench} name={c.id} arm={!!c.arm} onClose={() => setOpen(null)} />
+      )}
       {open === 'notebook' && <Notebook job={c} counts={counts} onClose={() => setOpen(null)} />}
     </main>
   );

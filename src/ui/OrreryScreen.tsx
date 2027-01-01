@@ -80,6 +80,7 @@ export function OrreryScreen() {
   const [rows, setRows] = useState<Row[]>([]);
   const [left, setLeft] = useState<OrreryBody[]>([]);
   const [drifted, setDrifted] = useState(0);
+  const [flat, setFlat] = useState(false);
   const stage = useRef<StageHandle | null>(null);
   const show = useRef<Show | null>(null);
   const machine = useRef<OrreryScene | null>(null);
@@ -149,6 +150,10 @@ export function OrreryScreen() {
     if (machine.current) assemble(machine.current.jd);
   }, [s.orrery, s.finish]);
 
+  useEffect(() => {
+    if (reducedMotion.value) setSpeed(0);
+  }, [reducedMotion.value]);
+
   const turnTo = (to: number): void => {
     machine.current?.pose(clamp(to));
     report();
@@ -167,10 +172,11 @@ export function OrreryScreen() {
       <div class="bench-stage">
         <Stage
           onReady={ready}
+          onFail={() => setFlat(true)}
           show={show}
           pitch={0.62}
           label="Your grand orrery: the planets circling the Sun on brass arms, driven by your gear trains"
-          fallback={<p>This device can’t draw the orrery in 3D. The table still works.</p>}
+          fallback={<p>This device can’t draw the orrery in 3D. Your trains are listed below.</p>}
         />
       </div>
       <header class="bar">
@@ -180,37 +186,41 @@ export function OrreryScreen() {
         <h1>Grand orrery</h1>
       </header>
       <section class="panel" aria-label="Orrery controls">
-        <div class="orrery-date">
-          <p class="orrery-day">{dateText(jd)}</p>
-          <label>
-            <span class="sr">Turn the machine to a date</span>
-            <input
-              type="date"
-              min="1600-01-01"
-              max="2399-12-31"
-              value={dateInput(jd)}
-              onChange={(e) => {
-                const t = Date.parse(`${e.currentTarget.value}T12:00:00Z`);
-                if (!Number.isNaN(t)) turnTo(jdFromDate(new Date(t)));
-              }}
-            />
-          </label>
-        </div>
+        {!flat && (
+          <>
+            <div class="orrery-date">
+              <p class="orrery-day">{dateText(jd)}</p>
+              <label>
+                <span class="sr">Turn the machine to a date</span>
+                <input
+                  type="date"
+                  min="1600-01-01"
+                  max="2399-12-31"
+                  value={dateInput(jd)}
+                  onChange={(e) => {
+                    const t = Date.parse(`${e.currentTarget.value}T12:00:00Z`);
+                    if (!Number.isNaN(t)) turnTo(jdFromDate(new Date(t)));
+                  }}
+                />
+              </label>
+            </div>
 
-        <div class="speeds" role="group" aria-label="Time that passes each second">
-          {SPEEDS.map((x, i) => (
-            <button key={x.name} aria-pressed={speed === i} onClick={() => setSpeed(i)}>
-              {x.name}
-            </button>
-          ))}
-        </div>
-        <p class="hint">
-          {SPEEDS[speed]!.days
-            ? `Each second is a ${SPEEDS[speed]!.name.toLowerCase()}.`
-            : 'The machine is at rest.'}{' '}
-          Push any planet round by hand and the rest follow. Green lamps mark where the real ones
-          are.
-        </p>
+            <div class="speeds" role="group" aria-label="Time that passes each second">
+              {SPEEDS.map((x, i) => (
+                <button key={x.name} aria-pressed={speed === i} onClick={() => setSpeed(i)}>
+                  {x.name}
+                </button>
+              ))}
+            </div>
+            <p class="hint">
+              {SPEEDS[speed]!.days
+                ? `Each second is a ${SPEEDS[speed]!.name.toLowerCase()}.`
+                : 'The machine is at rest.'}{' '}
+              Push any planet round by hand and the rest follow. Green lamps mark where the real
+              ones are.
+            </p>
+          </>
+        )}
 
         <ul class="bodies">
           {ORDER.map((b) => (
@@ -268,6 +278,11 @@ function Body({ body, error, left }: { body: OrreryBody; error?: number; left: b
       <span class="body-name">{NAMES[body]}</span>
       {left ? (
         <span class="body-note">This train is too bulky for the frame</span>
+      ) : train && error === undefined ? (
+        <span class="body-note">
+          Fitted, true {train.years === FOREVER ? '' : 'for '}
+          {years(train.years)}
+        </span>
       ) : error === undefined ? (
         <span class="body-note">
           {job

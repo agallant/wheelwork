@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { award } from '../game/hallmarks';
+import { award, type Hallmark } from '../game/hallmarks';
 import { buy } from '../game/progress';
 import { EXHIBITS, type Exhibit } from '../museum/exhibits';
 import { exhibitView, type ExhibitView } from '../museum/scene';
@@ -70,6 +70,7 @@ export function ExhibitScreen({ exhibit: e }: { exhibit: Exhibit }) {
   const [teeth, setTeeth] = useState(fitted);
   const [pace, setPace] = useState(reducedMotion.peek() ? 0 : 2);
   const [tried, setTried] = useState(false);
+  const [fresh, setFresh] = useState<Hallmark[]>([]);
   const stage = useRef<StageHandle | null>(null);
   const show = useRef<Show | null>(null);
   const turns = useRef(0);
@@ -79,6 +80,14 @@ export function ExhibitScreen({ exhibit: e }: { exhibit: Exhibit }) {
   useEffect(() => {
     if (!owned) go('museum');
   }, [owned]);
+
+  // Another tab may have restored it.
+  useEffect(() => {
+    if (restored) setFitted(e.answer);
+  }, [restored]);
+  useEffect(() => {
+    if (reducedMotion.value) setPace(0);
+  }, [reducedMotion.value]);
 
   const build = (): void => {
     const handle = stage.current;
@@ -119,7 +128,9 @@ export function ExhibitScreen({ exhibit: e }: { exhibit: Exhibit }) {
       return;
     }
     const mended = { ...save.value, restored: [...new Set([...save.value.restored, e.id])] };
-    save.value = award(mended, today.value, null).save;
+    const after = award(mended, today.value, null);
+    save.value = after.save;
+    setFresh(after.fresh);
     sound.star(2);
   };
 
@@ -146,6 +157,7 @@ export function ExhibitScreen({ exhibit: e }: { exhibit: Exhibit }) {
         {restored ? (
           <p class="found" role="status">
             <strong>Restored.</strong> {e.found}
+            {fresh.map((h) => ` Hallmark: ${h.name}.`)}
           </p>
         ) : (
           <>

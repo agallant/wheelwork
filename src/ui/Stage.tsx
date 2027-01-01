@@ -30,6 +30,8 @@ export interface StageHandle {
 interface Props {
   /** Called once the canvas is ready. */
   onReady(stage: StageHandle): void;
+  /** Called instead when this device can't draw in 3D. */
+  onFail?(): void;
   /** The thing to show right now. Read on every frame, so it can be swapped freely. */
   show: { current: Show | null };
   /** What the picture shows, for people who can't see it. */
@@ -42,7 +44,7 @@ interface Props {
 }
 
 /** The 3D view: owns the canvas, the camera, the frame loop and the gestures. */
-export function Stage({ onReady, show, label, pitch, fallback, insetBottom = 0 }: Props) {
+export function Stage({ onReady, onFail, show, label, pitch, fallback, insetBottom = 0 }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [failed, setFailed] = useState(false);
   const inset = useRef(insetBottom);
@@ -53,6 +55,7 @@ export function Stage({ onReady, show, label, pitch, fallback, insetBottom = 0 }
     const renderer = Renderer.create(canvas);
     if (!renderer) {
       setFailed(true);
+      onFail?.();
       return;
     }
     const camera = new Camera();

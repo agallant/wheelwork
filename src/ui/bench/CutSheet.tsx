@@ -8,6 +8,8 @@ import { Sheet } from '../Sheet';
 interface Props {
   bench: Bench;
   name: string;
+  /** Whether it has a turning arm, which the files leave out. */
+  arm: boolean;
   onClose(): void;
 }
 
@@ -16,7 +18,7 @@ const BORES = [2, 3, 4, 5, 6, 8];
 const KERFS = [0, 0.1, 0.15, 0.2, 0.3];
 
 /** Saves the machine as files for a laser cutter or a 3D printer. */
-export function CutSheet({ bench, name, onClose }: Props) {
+export function CutSheet({ bench, name, arm, onClose }: Props) {
   const [c, setC] = useState<Cutting>({ module: 1.5, bore: 3, kerf: 0.15, thickness: 4 });
   const at = positions(bench);
   const plan: Blueprint = {
@@ -29,6 +31,10 @@ export function CutSheet({ bench, name, onClose }: Props) {
   const biggest = Math.max(...plan.wheels);
   const smallest = Math.min(...plan.wheels);
   const thin = smallest * c.module - 2.5 * c.module < c.bore + 2;
+  const slotted = Object.values(bench.hands).some((h) => h?.slot);
+  const extras = [arm && 'turning arm', slotted && 'pin and slot']
+    .filter(Boolean)
+    .join(' and the ');
   const file = `wheelwork-${name}`;
 
   const choice = (key: keyof Cutting, label: string, options: readonly number[]) => (
@@ -61,17 +67,23 @@ export function CutSheet({ bench, name, onClose }: Props) {
       <div class="row">
         <button
           class="btn primary"
+          disabled={thin}
           onClick={() => download(`${file}.svg`, 'image/svg+xml', toSvg(plan, c))}
         >
           Save SVG to cut
         </button>
-        <button class="btn" onClick={() => download(`${file}.stl`, 'model/stl', toStl(plan, c))}>
+        <button
+          class="btn"
+          disabled={thin}
+          onClick={() => download(`${file}.stl`, 'model/stl', toStl(plan, c))}
+        >
           Save STL to print
         </button>
       </div>
       <p class="hint">
         In the SVG, red lines are cuts and blue ones are labels. It includes a plate with the arbor
         holes at exactly the right distances.
+        {extras && ` You’ll have to make the ${extras} yourself.`}
       </p>
     </Sheet>
   );
