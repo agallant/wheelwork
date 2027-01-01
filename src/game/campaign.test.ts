@@ -39,9 +39,9 @@ function build(c: Commission, goal: Goal, found: Found): Bench {
  * Several dials, each with its own train from a separate wheel on the drive arbor. Which wheel
  * comes first in a train matters to the layout, so this tries the orders until nothing clashes.
  */
-function buildAll(c: Commission, years: number): Bench {
+function buildAll(c: Commission, years: number, maxPairs = 2): Bench {
   const counts = plateById(c.plate).counts;
-  const found = c.goals.map((goal) => thriftiest(c, goal, counts, years)!);
+  const found = c.goals.map((goal) => thriftiest(c, goal, counts, years, maxPairs)!);
   let b = emptyBench();
   for (let order = 0; order < 4 ** found.length; order++) {
     b = emptyBench();
@@ -109,9 +109,10 @@ describe('every star can be earned with the plate the commission recommends', ()
     const light = judge(c, buildAll(c, yearsFor(c.stars[0])));
     expect(light).toMatchObject({ clash: false, accepted: true });
     expect(light.stars[2]).toBe(true);
-    // Accuracy may need the finest plate.
-    const fine = { ...c, plate: 'ramsden' } as Commission;
-    expect(judge(c, buildAll(fine, yearsFor(c.stars[1]))).stars[1]).toBe(true);
+    // The Moon of the Antikythera mechanism needs a third pair to be this accurate.
+    const accurate = judge(c, buildAll(c, yearsFor(c.stars[1]), 3));
+    expect(accurate).toMatchObject({ clash: false, accepted: true });
+    expect(accurate.stars[1]).toBe(true);
   });
 
   it('school, by branching off the hour hand', () => {
