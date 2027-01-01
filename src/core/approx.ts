@@ -56,6 +56,27 @@ export function bestFractions(target: number, max: number): Fraction[] {
   return out;
 }
 
+/**
+ * Cuts a long ladder from `bestFractions` down to about `rungs`, evenly spaced in accuracy from
+ * the roughest to the closest. Where several are about as close, it keeps the one whose largest
+ * prime is smallest, because that's the easiest to make from wheels.
+ */
+export function shortlist(ladder: readonly Fraction[], target: number, rungs = 60): Fraction[] {
+  const last = ladder.at(-1);
+  if (!last || ladder.length <= rungs) return [...ladder];
+  const closeness = (f: Fraction): number => -Math.log(Math.abs(f.n / f.d - target) || 1e-16);
+  const [low, high] = [closeness(ladder[0]!), closeness(last)];
+  const hardest = (f: Fraction): number => Math.max(1, ...primeFactors(f.n), ...primeFactors(f.d));
+  const best = new Map<number, { f: Fraction; prime: number }>();
+  for (const f of ladder) {
+    if (f === last) continue;
+    const rung = Math.floor(((closeness(f) - low) / (high - low)) * (rungs - 1));
+    const prime = hardest(f);
+    if (prime < (best.get(rung)?.prime ?? Infinity)) best.set(rung, { f, prime });
+  }
+  return [...[...best.values()].map((x) => x.f), last];
+}
+
 export function primeFactors(n: number): number[] {
   const out: number[] = [];
   let m = Math.abs(Math.trunc(n));
