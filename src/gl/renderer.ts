@@ -38,6 +38,8 @@ interface GpuMesh {
 }
 
 const SHADOW_SIZE = 2048;
+/** Meshes to keep ready. Trying one tooth count after another makes a new one each time. */
+const KEEP = 48;
 const NO_GLOW: Vec3 = [0, 0, 0];
 
 export class Renderer {
@@ -53,8 +55,8 @@ export class Renderer {
   private readonly faceSources = new Map<string, HTMLCanvasElement>();
   private readonly lamp = normalize([0.42, 0.3, 1.15]);
   private lost = false;
-  /** Called after the browser gives the graphics context back, so the owner can redraw. */
-  onRestore: (() => void) | null = null;
+  /** Called when what's on screen is out of date, so the owner can redraw. */
+  onStale: (() => void) | null = null;
 
   /** Null when the device has no WebGL2. */
   static create(canvas: HTMLCanvasElement): Renderer | null {
@@ -92,7 +94,7 @@ export class Renderer {
     this.init();
     this.lost = false;
     for (const [key, source] of this.faceSources) this.setFace(key, source);
-    this.onRestore?.();
+    this.onStale?.();
   };
 
   private init(): void {
@@ -249,6 +251,18 @@ export class Renderer {
       gl.drawElements(gl.TRIANGLES, mesh.count, gl.UNSIGNED_INT, 0);
     }
     gl.bindVertexArray(null);
+    if (this.meshes.size > KEEP) this.forgetUnused(parts);
+  }
+
+  /** Frees the meshes that nothing in `parts` needs. They're built again if something does. */
+  private forgetUnused(parts: readonly Part[]): void {
+    const used = new Set(parts.map((p) => p.mesh));
+    for (const [key, mesh] of this.meshes) {
+      if (used.has(key)) continue;
+      this.gl.deleteVertexArray(mesh.vao);
+      for (const b of mesh.buffers) this.gl.deleteBuffer(b);
+      this.meshes.delete(key);
+    }
   }
 
   dispose(): void {

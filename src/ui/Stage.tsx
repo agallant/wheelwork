@@ -102,7 +102,7 @@ export function Stage({ onReady, show, label, pitch, fallback, insetBottom = 0 }
     const invalidate = (): void => {
       dirty = true;
     };
-    renderer.onRestore = invalidate;
+    renderer.onStale = invalidate;
 
     // Gestures: one finger orbits, or drags whatever the show takes hold of. Two fingers pinch
     // and pan. A touch that barely moves is a tap.
