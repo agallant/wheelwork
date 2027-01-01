@@ -1,0 +1,78 @@
+import { useState } from 'preact/hooks';
+import { toStl, toSvg, type Blueprint, type Cutting } from '../../core/fabricate';
+import { tipRadius } from '../../core/gear';
+import { positions, ROOT, type Bench } from '../../game/bench';
+import { download } from '../download';
+import { Sheet } from '../Sheet';
+
+interface Props {
+  bench: Bench;
+  name: string;
+  onClose(): void;
+}
+
+const SIZES = [0.8, 1, 1.5, 2, 3];
+const BORES = [2, 3, 4, 5, 6, 8];
+const KERFS = [0, 0.1, 0.15, 0.2, 0.3];
+
+/** Saves the machine as files for a laser cutter or a 3D printer. */
+export function CutSheet({ bench, name, onClose }: Props) {
+  const [c, setC] = useState<Cutting>({ module: 1.5, bore: 3, kerf: 0.15, thickness: 4 });
+  const at = positions(bench);
+  const plan: Blueprint = {
+    wheels: bench.arbors.flatMap((a) => a.wheels.map((w) => w.teeth)),
+    arbors: bench.arbors.map((a, i) => {
+      const [x, y] = at.get(a.id)!;
+      return { x, y, label: a.id === ROOT ? 'Drive' : `Arbor ${i}` };
+    }),
+  };
+  const biggest = Math.max(...plan.wheels);
+  const smallest = Math.min(...plan.wheels);
+  const thin = smallest * c.module - 2.5 * c.module < c.bore + 2;
+  const file = `wheelwork-${name}`;
+
+  const choice = (key: keyof Cutting, label: string, options: readonly number[]) => (
+    <label class="choice">
+      {label}
+      <select value={c[key]} onChange={(e) => setC({ ...c, [key]: Number(e.currentTarget.value) })}>
+        {options.map((x) => (
+          <option key={x} value={x}>
+            {x} mm
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+
+  return (
+    <Sheet title="Make it for real" onClose={onClose}>
+      <p>
+        These are true involute gears, so they’ll mesh in plywood, acrylic or plastic. You need{' '}
+        {plan.wheels.length} wheels and {plan.arbors.length} arbors.
+      </p>
+      {choice('module', 'Tooth size (module)', SIZES)}
+      {choice('bore', 'Arbor thickness', BORES)}
+      {choice('kerf', 'Width of the laser’s cut', KERFS)}
+      {choice('thickness', 'Wheel thickness for printing', [2, 3, 4, 5, 6, 8])}
+      <p class="hint">
+        The biggest wheel will be {Math.round(2 * tipRadius(biggest) * c.module)} mm across.
+        {thin && ` The wheel of ${smallest} is too small for that arbor, so use bigger teeth.`}
+      </p>
+      <div class="row">
+        <button
+          class="btn primary"
+          onClick={() => download(`${file}.svg`, 'image/svg+xml', toSvg(plan, c))}
+        >
+          Save SVG to cut
+        </button>
+        <button class="btn" onClick={() => download(`${file}.stl`, 'model/stl', toStl(plan, c))}>
+          Save STL to print
+        </button>
+      </div>
+      <p class="hint">
+        In the SVG, red lines are cuts and blue ones are labels. It includes a plate with the arbor
+        holes at exactly the right distances.
+      </p>
+    </Sheet>
+  );
+}

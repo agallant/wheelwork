@@ -1,0 +1,164 @@
+import { describe, expect, it } from 'vitest';
+import { makePoser, solve, speedOf, type Machine } from './mechanism';
+import { toNumber, toString } from './rational';
+
+const at = (x: number, y = 0) => ({ x, y });
+
+describe('plain trains', () => {
+  it('works out a clock’s motion work: the hour hand turns once for twelve', () => {
+    const m: Machine = {
+      arbors: [at(0), at(20), at(0)],
+      wheels: [
+        { arbor: 0, teeth: 10, layer: 0 },
+        { arbor: 1, teeth: 30, layer: 0 },
+        { arbor: 1, teeth: 8, layer: 1 },
+        { arbor: 2, teeth: 32, layer: 1 },
+      ],
+      meshes: [
+        [0, 1],
+        [2, 3],
+      ],
+      input: 0,
+    };
+    expect(toString(speedOf(m, 2)!)).toBe('1/12');
+  });
+
+  it('spots a jammed loop and a loose arbor', () => {
+    const triangle: Machine = {
+      arbors: [at(0), at(10), at(5, 9)],
+      wheels: [0, 1, 2].map((arbor) => ({ arbor, teeth: 10, layer: 0 })),
+      meshes: [
+        [0, 1],
+        [1, 2],
+        [2, 0],
+      ],
+      input: 0,
+    };
+    expect(solve(triangle)).toMatchObject({ ok: false, reason: 'jammed' });
+    const loose: Machine = { ...triangle, meshes: [[0, 1]] };
+    expect(solve(loose)).toEqual({ ok: false, reason: 'loose', arbor: 2 });
+  });
+});
+
+describe('epicyclic gearing', () => {
+  // James Ferguson's mechanical paradox (1751): three wheels driven by the same pinion on an arm
+  // around a fixed wheel. One creeps forwards, one stands still, one creeps backwards.
+  const paradox = (teeth: number): Machine => ({
+    arbors: [
+      { ...at(0), name: 'arm' },
+      { ...at(0), fixed: true },
+      { ...at(20), carrier: 0 },
+      { ...at(40), carrier: 0 },
+    ],
+    wheels: [
+      { arbor: 1, teeth: 100, layer: 0 },
+      { arbor: 2, teeth: 20, layer: 0 },
+      { arbor: 3, teeth, layer: 0 },
+    ],
+    meshes: [
+      [0, 1],
+      [1, 2],
+    ],
+    input: 0,
+  });
+
+  it.each([
+    [101, '1/101'],
+    [100, '0'],
+    [99, '-1/99'],
+  ])('a wheel of %i teeth turns %s', (teeth, speed) => {
+    expect(toString(speedOf(paradox(teeth), 3)!)).toBe(speed);
+  });
+
+  it('handles a ring gear: a sun and planet inside a fixed ring', () => {
+    const m: Machine = {
+      arbors: [at(0), at(0), { ...at(0), fixed: true }, { ...at(20), carrier: 1 }],
+      wheels: [
+        { arbor: 0, teeth: 20, layer: 0 },
+        { arbor: 3, teeth: 20, layer: 0 },
+        { arbor: 2, teeth: 60, layer: 0, ring: true },
+      ],
+      meshes: [
+        [0, 1],
+        [1, 2],
+      ],
+      input: 0,
+    };
+    // The textbook result: 1 / (1 + ring/sun).
+    expect(toString(speedOf(m, 1)!)).toBe('1/4');
+  });
+});
+
+describe('pin and slot', () => {
+  const coupled = (offset: number, direction: number): Machine => ({
+    arbors: [at(0), at(offset)],
+    wheels: [],
+    meshes: [],
+    slots: [{ from: 0, to: 1, offset, direction }],
+    input: 0,
+  });
+
+  it('keeps the same average speed but runs fast in one direction and slow in the other', () => {
+    const m = coupled(0.2, 1);
+    const s = solve(m);
+    if (!s.ok) throw new Error(s.reason);
+    const poser = makePoser(m, s.rates);
+    const out = new Float64Array(2);
+    const angle = (turns: number): number => {
+      poser.angles(turns, out);
+      return out[1]!;
+    };
+    expect(angle(7.3) - angle(0.3)).toBeCloseTo(14 * Math.PI, 9);
+    const speedAt = (rad: number): number => {
+      const t = rad / (2 * Math.PI);
+      return (angle(t + 1e-6) - angle(t - 1e-6)) / (4e-6 * Math.PI);
+    };
+    expect(speedAt(1)).toBeCloseTo(1 / 0.8, 4);
+    expect(speedAt(1 + Math.PI)).toBeCloseTo(1 / 1.2, 4);
+  });
+});
+
+describe('teeth stay in mesh while the machine runs', () => {
+  it('on a riding arbor as well as a fixed one', () => {
+    const m: Machine = {
+      arbors: [
+        at(0),
+        { ...at(0), fixed: true },
+        { ...at(35), carrier: 0 },
+        { ...at(35, 27), carrier: 0 },
+      ],
+      wheels: [
+        { arbor: 1, teeth: 40, layer: 0 },
+        { arbor: 2, teeth: 30, layer: 0 },
+        { arbor: 3, teeth: 24, layer: 0 },
+      ],
+      meshes: [
+        [0, 1],
+        [1, 2],
+      ],
+      input: 0,
+    };
+    const s = solve(m);
+    if (!s.ok) throw new Error(s.reason);
+    expect(toNumber(s.rates[3]![0]!)).toBeCloseTo(1 - 40 / 24, 12);
+    const poser = makePoser(m, s.rates);
+    const ang = new Float64Array(4);
+    const pos = new Float64Array(8);
+    for (const turns of [0, 0.013, 0.37, 5.21]) {
+      poser.angles(turns, ang);
+      poser.positions(ang, pos);
+      for (const [i, j] of m.meshes) {
+        const [a, b] = [m.wheels[i]!, m.wheels[j]!];
+        const bearing = Math.atan2(
+          pos[b.arbor * 2 + 1]! - pos[a.arbor * 2 + 1]!,
+          pos[b.arbor * 2]! - pos[a.arbor * 2]!,
+        );
+        const u = ((bearing - ang[a.arbor]! - poser.phases[i]!) * a.teeth) / (2 * Math.PI);
+        const v =
+          ((bearing + Math.PI - ang[b.arbor]! - poser.phases[j]!) * b.teeth) / (2 * Math.PI);
+        // A tooth on one side always faces a gap on the other.
+        expect(Math.cos(2 * Math.PI * (u + v))).toBeCloseTo(-1, 6);
+      }
+    }
+  });
+});
