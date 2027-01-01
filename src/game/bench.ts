@@ -113,37 +113,61 @@ const bottomLayer = (a: BenchArbor): number => a.wheels[0]?.layer ?? 0;
 export type Support = 'below' | 'above';
 
 /**
+ * What two arbors `d` apart do to each other: how many of their parts hit, and whether a wheel of
+ * one is in the way of the other's shaft, below it or above it.
+ */
+interface Meeting {
+  hits: number;
+  pBelow: boolean;
+  pAbove: boolean;
+  qBelow: boolean;
+  qAbove: boolean;
+}
+
+function meet(p: BenchArbor, q: BenchArbor, d: number): Meeting {
+  const m = { hits: 0, pBelow: false, pAbove: false, qBelow: false, qAbove: false };
+  if (wheelsTouch(p, q, d)) m.hits++;
+  for (const w of q.wheels) {
+    if (d >= tipRadius(w.teeth) + SHAFT + CLEARANCE) continue;
+    if (w.layer < bottomLayer(p)) m.pBelow = true;
+    else if (w.layer > topLayer(p)) m.pAbove = true;
+    else if (!meshes(p, q, w.layer)) m.hits++;
+  }
+  for (const w of p.wheels) {
+    if (d >= tipRadius(w.teeth) + SHAFT + CLEARANCE) continue;
+    if (w.layer < bottomLayer(q)) m.qBelow = true;
+    else if (w.layer > topLayer(q)) m.qAbove = true;
+    else if (!meshes(p, q, w.layer)) m.hits++;
+  }
+  return m;
+}
+
+/**
  * Pairs of arbors whose parts would hit each other, and how each arbor can be held. Wheels on the
  * same layer must clear each other, and no wheel may cut through another arbor's shaft.
  */
 export function inspect(b: Bench): { clashes: [number, number][]; support: Map<number, Support> } {
   const pos = positions(b);
   const clashes: [number, number][] = [];
-  const support = new Map<number, Support>();
-  const gap = (p: BenchArbor, q: BenchArbor): number => {
-    const [ax, ay] = pos.get(p.id)!;
-    const [bx, by] = pos.get(q.id)!;
-    return Math.hypot(ax - bx, ay - by);
-  };
-  b.arbors.forEach((a, i) => {
-    for (const c of b.arbors.slice(i + 1))
-      if (wheelsTouch(a, c, gap(a, c))) clashes.push([a.id, c.id]);
-
-    const below: number[] = [];
-    const above: number[] = [];
-    for (const c of b.arbors) {
-      if (c === a) continue;
-      const d = gap(a, c);
-      for (const w of c.wheels) {
-        if (d >= tipRadius(w.teeth) + SHAFT + CLEARANCE) continue;
-        if (w.layer < bottomLayer(a)) below.push(c.id);
-        else if (w.layer > topLayer(a)) above.push(c.id);
-        else if (!meshes(a, c, w.layer)) clashes.push([a.id, c.id]);
-      }
+  const below = new Map<number, number>();
+  const above = new Set<number>();
+  b.arbors.forEach((p, i) => {
+    const [px, py] = pos.get(p.id)!;
+    for (const q of b.arbors.slice(i + 1)) {
+      const [qx, qy] = pos.get(q.id)!;
+      const m = meet(p, q, Math.hypot(px - qx, py - qy));
+      if (m.hits) clashes.push([p.id, q.id]);
+      if (m.pBelow && !below.has(p.id)) below.set(p.id, q.id);
+      if (m.qBelow && !below.has(q.id)) below.set(q.id, p.id);
+      if (m.pAbove) above.add(p.id);
+      if (m.qAbove) above.add(q.id);
     }
-    if (below.length && above.length) clashes.push([a.id, below[0]!]);
-    support.set(a.id, below.length ? 'above' : 'below');
   });
+  // With something in the way both below and above, there's nowhere to hold it from.
+  for (const [id, by] of below) if (above.has(id)) clashes.push([id, by]);
+  const support = new Map<number, Support>(
+    b.arbors.map((a) => [a.id, below.has(a.id) ? 'above' : 'below']),
+  );
   return { clashes, support };
 }
 
@@ -163,8 +187,60 @@ const wheelsTouch = (p: BenchArbor, q: BenchArbor, d: number): boolean =>
     );
   });
 
+/**
+ * Counts the clashes for each place an arbor could swing to. Swinging it carries along everything
+ * it drives without turning it, so only pairs with one arbor in that group and one outside it
+ * need checking again. Returns a function of how far the group has moved.
+ */
+function swingCounter(b: Bench, id: number): (dx: number, dy: number) => number {
+  const pos = positions(b);
+  const group = new Set([id]);
+  for (const a of b.arbors) if (a.from && group.has(a.from.arbor)) group.add(a.id);
+  const n = b.arbors.length;
+  const at = b.arbors.map((a) => pos.get(a.id)!);
+  const moves = b.arbors.map((a) => group.has(a.id));
+  let fixed = 0;
+  const [below, above] = [new Uint8Array(n), new Uint8Array(n)];
+  const [under, over] = [new Uint8Array(n), new Uint8Array(n)];
+  const across: [number, number][] = [];
+  const note = (m: Meeting, i: number, j: number, low: Uint8Array, high: Uint8Array): void => {
+    if (m.pBelow) low[i] = 1;
+    if (m.pAbove) high[i] = 1;
+    if (m.qBelow) low[j] = 1;
+    if (m.qAbove) high[j] = 1;
+  };
+  for (let i = 0; i < n; i++) {
+    for (let j = i + 1; j < n; j++) {
+      if (moves[i] !== moves[j]) {
+        across.push([i, j]);
+        continue;
+      }
+      const d = Math.hypot(at[i]![0] - at[j]![0], at[i]![1] - at[j]![1]);
+      const m = meet(b.arbors[i]!, b.arbors[j]!, d);
+      fixed += m.hits;
+      note(m, i, j, below, above);
+    }
+  }
+  return (dx, dy) => {
+    let count = fixed;
+    under.set(below);
+    over.set(above);
+    for (const [i, j] of across) {
+      const s = moves[i] ? 1 : -1;
+      const d = Math.hypot(at[i]![0] - at[j]![0] + s * dx, at[i]![1] - at[j]![1] + s * dy);
+      const m = meet(b.arbors[i]!, b.arbors[j]!, d);
+      count += m.hits;
+      note(m, i, j, under, over);
+    }
+    for (let i = 0; i < n; i++) if (under[i] && over[i]) count++;
+    return count;
+  };
+}
+
 const TAU = Math.PI * 2;
 const STEPS = 96;
+/** Pairs of arbors that `tidy` can afford to compare for each try it's allowed. */
+const WORK = 15000;
 
 /**
  * Swings an arbor round its driver to the free spot nearest `prefer` (by default, where it is).
@@ -174,15 +250,17 @@ export function settle(b: Bench, id: number, prefer?: number): Bench {
   const arbor = arborOf(b, id);
   if (!arbor?.from) return b;
   const want = prefer ?? arbor.bearing;
-  let best = b;
+  const clashesAt = swingCounter(b, id);
+  const reach = meshDistance(b, arbor);
+  const [x, y] = [reach * Math.cos(arbor.bearing), reach * Math.sin(arbor.bearing)];
+  let best = arbor.bearing;
   let fewest = Infinity;
   for (let i = 0; i <= STEPS && fewest > 0; i++) {
-    const swing = (Math.ceil(i / 2) * (i % 2 ? 1 : -1) * TAU) / STEPS;
-    const next = replaceArbor(b, { ...arbor, bearing: want + swing });
-    const count = collisions(next).length;
-    if (count < fewest) [best, fewest] = [next, count];
+    const bearing = want + (Math.ceil(i / 2) * (i % 2 ? 1 : -1) * TAU) / STEPS;
+    const count = clashesAt(reach * Math.cos(bearing) - x, reach * Math.sin(bearing) - y);
+    if (count < fewest) [best, fewest] = [bearing, count];
   }
-  return best;
+  return replaceArbor(b, { ...arbor, bearing: best });
 }
 
 /** Settles every arbor in turn, for edits that move a whole branch. */
@@ -205,8 +283,11 @@ function settleAll(b: Bench): Bench {
 export function tidy(b: Bench, tries = 60): Bench {
   let best = b;
   let fewest = collisions(b).length;
-  const random = mulberry32(totalTeeth(b) * 31 + b.arbors.length);
-  for (let t = 0; t < tries; t++) {
+  const n = b.arbors.length;
+  const random = mulberry32(totalTeeth(b) * 31 + n);
+  // One try on a big bench is a lot of work, so it gets fewer of them and the screen never hangs.
+  const most = Math.min(tries, Math.ceil((tries * WORK) / (n * n * (n + STEPS))));
+  for (let t = 0; t < most; t++) {
     // Place the arbors one at a time, each from a random direction, around those already placed.
     let out: Bench = { ...b, arbors: [b.arbors[0]!] };
     for (const a of b.arbors.slice(1)) {

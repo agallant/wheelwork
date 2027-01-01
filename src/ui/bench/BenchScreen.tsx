@@ -286,7 +286,7 @@ export function BenchScreen({ commission, onNext, extra }: Props) {
             <strong>{teeth}</strong> teeth
           </span>
           {collisions(bench).length > 0 && (
-            <button class="btn" onClick={() => change(tidy(bench, 400))}>
+            <button class="btn" onClick={() => change(tidy(bench, 200))}>
               Untangle
             </button>
           )}

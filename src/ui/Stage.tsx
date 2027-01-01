@@ -74,7 +74,8 @@ export function Stage({ onReady, show, label, pitch, fallback, insetBottom = 0 }
         const k = 1 - Math.exp(-dt * 9);
         camera.target = camera.target.map((v, i) => v + (glide!.at[i]! - v) * k) as Vec3;
         camera.distance += (glide.distance - camera.distance) * k;
-        if (Math.abs(glide.distance - camera.distance) < 0.05) glide = null;
+        const left = Math.hypot(...camera.target.map((v, i) => glide!.at[i]! - v));
+        if (left < 0.05 && Math.abs(glide.distance - camera.distance) < 0.05) glide = null;
         dirty = true;
       }
       if (s.frame?.(dt)) dirty = true;

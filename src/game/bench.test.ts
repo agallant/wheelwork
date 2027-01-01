@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { makePoser, solve } from '../core/mechanism';
+import { mulberry32 } from '../core/random';
 import { toNumber, toString } from '../core/rational';
 import {
   addMesh,
@@ -85,6 +86,34 @@ describe('building', () => {
     tangle.arbors[2] = { ...tangle.arbors[2]!, bearing: tangle.arbors[1]!.bearing };
     expect(collisions(tangle).length).toBeGreaterThan(0);
     expect(collisions(tidy(tangle))).toEqual([]);
+  });
+
+  it('finds a clear place to swing an arbor to whenever there is one', () => {
+    const random = mulberry32(5);
+    const counts = { clear: 0, stuck: 0 };
+    for (let k = 0; k < 60; k++) {
+      let b = addWheel(emptyBench(16), ROOT, 30);
+      for (let i = 1; i < 7; i++) {
+        const from = b.arbors[Math.floor(random() * b.arbors.length)]!;
+        const { layer } = from.wheels.at(-1)!;
+        b = addMesh(b, from.id, layer, 20 + Math.floor(random() * 50));
+        b = addWheel(b, b.nextId - 1, 12 + Math.floor(random() * 30));
+      }
+      const tangled = {
+        ...b,
+        arbors: b.arbors.map((a) => ({ ...a, bearing: random() * 6 })),
+      };
+      const clear = Array.from({ length: 97 }, (_, i) => {
+        const swing = ((i - 48) * 2 * Math.PI) / 96;
+        const arbors = tangled.arbors.map((a) =>
+          a.id === 1 ? { ...a, bearing: a.bearing + swing } : a,
+        );
+        return collisions({ ...tangled, arbors }).length === 0;
+      }).some(Boolean);
+      expect(collisions(settle(tangled, 1)).length === 0).toBe(clear);
+      counts[clear ? 'clear' : 'stuck']++;
+    }
+    expect(Math.min(counts.clear, counts.stuck)).toBeGreaterThan(5);
   });
 
   it('removes what a removed wheel was driving, and its hands', () => {

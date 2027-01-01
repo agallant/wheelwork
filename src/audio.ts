@@ -12,7 +12,8 @@ function wake(): AudioContext | null {
   } catch {
     return null;
   }
-  if (context.state === 'suspended') void context.resume().catch(() => undefined);
+  // Besides "suspended", iOS has an "interrupted" state for phone calls.
+  if (context.state !== 'running') void context.resume().catch(() => undefined);
   return context;
 }
 

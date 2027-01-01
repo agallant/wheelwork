@@ -1,7 +1,7 @@
 import type { ComponentChildren } from 'preact';
-import { useEffect } from 'preact/hooks';
-import { commissionById } from '../game/commissions';
-import { nextCommission } from '../game/progress';
+import { useEffect, useRef } from 'preact/hooks';
+import { CHAPTERS, commissionById } from '../game/commissions';
+import { chapterOpen, nextCommission } from '../game/progress';
 import { applyUpdate } from '../pwa';
 import { go, route, save } from '../state';
 import { BenchScreen } from './bench/BenchScreen';
@@ -22,7 +22,8 @@ function screen(path: readonly string[]): ComponentChildren {
       return <Commissions />;
     case 'bench': {
       const c = commissionById(id ?? '');
-      if (!c) return <Commissions />;
+      const open = CHAPTERS.some((h) => h.id === c?.chapter && chapterOpen(save.value, h));
+      if (!c || !open) return <Commissions />;
       const next = nextCommission(save.value);
       return (
         <BenchScreen
@@ -53,8 +54,16 @@ function screen(path: readonly string[]): ComponentChildren {
 
 export function App() {
   const path = route.value;
+  const arrived = useRef(false);
   useEffect(() => {
     window.scrollTo(0, 0);
+    // The button that led here is gone, so carry keyboards and screen readers on to the new screen.
+    const main = document.querySelector('main');
+    if (arrived.current && main) {
+      main.tabIndex = -1;
+      main.focus({ preventScroll: true });
+    }
+    arrived.current = true;
   }, [path.join('/')]);
   return (
     <>

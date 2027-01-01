@@ -553,6 +553,11 @@ a {
 
 /* ----------------------------------------------------------------------------------------- Home */
 
+/* Focus lands here when the screen changes, which doesn't need showing. */
+main:focus {
+  outline: none;
+}
+
 .home {
   display: grid;
   gap: 1.25rem;
