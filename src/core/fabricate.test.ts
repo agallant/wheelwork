@@ -111,6 +111,7 @@ describe('files for making a machine', () => {
     expect(high.size).toEqual(low.size);
     // The arbor first, then four posts in the same places on both.
     expect(low.holes).toHaveLength(5);
+    expect(high.holes).toHaveLength(5);
     high.holes.slice(1).forEach((p, i) => {
       expect(p[0]).toBeCloseTo(low.holes[i + 1]![0]!, 2);
       expect(p[1]).toBeCloseTo(low.holes[i + 1]![1]!, 2);
