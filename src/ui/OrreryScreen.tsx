@@ -39,7 +39,7 @@ const SPEEDS = [
 
 /** The planetary tables behind the real sky are good between these years. */
 const FIRST = jdFromDate(new Date(Date.UTC(1600, 0, 1)));
-const LAST = jdFromDate(new Date(Date.UTC(2400, 0, 1)));
+const LAST = jdFromDate(new Date(Date.UTC(2399, 11, 31, 12)));
 const clamp = (jd: number): number => Math.min(LAST, Math.max(FIRST, jd));
 
 const MONTHS = [
@@ -109,11 +109,8 @@ export function OrreryScreen() {
       frame(dt) {
         if (held || !rate.current) return false;
         const next = clamp(m.jd + dt * rate.current);
-        if (next === LAST) {
-          setSpeed(0);
-          return false;
-        }
         m.pose(next);
+        if (next === LAST) setSpeed(0);
         since += dt;
         if (since > 0.2) {
           since = 0;
