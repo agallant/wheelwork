@@ -6,8 +6,10 @@ import {
   addMesh,
   addWheel,
   arborOf,
+  arborRoom,
   collisions,
   emptyBench,
+  inspect,
   positions,
   rateOf,
   removeArbor,
@@ -132,6 +134,39 @@ describe('building', () => {
     removeWheel(b, 1, 0);
     setHand(b, 'x', 1);
     expect(JSON.stringify(b)).toBe(before);
+  });
+});
+
+describe('room for real arbors', () => {
+  it('is what the smallest wheel can hold when nothing else is close', () => {
+    expect(arborRoom(addMesh(emptyBench(12), ROOT, 0, 48))).toBeCloseTo(9.5, 9);
+  });
+
+  it('measures the gap between a shaft and the wheels that pass it', () => {
+    // The big wheel on the first arbor turns past the drive's shaft, if that reaches so high.
+    let b = addMesh(emptyBench(20), ROOT, 0, 40);
+    b = addWheel(b, 1, 50);
+    expect(arborRoom(b)).toBeCloseTo(17.5, 9);
+    b = addWheel(b, ROOT, 11);
+    expect(arborRoom(b)).toBeCloseTo(2 * (30 - 26), 9);
+  });
+
+  it('counts a hung arbor from above, so it can share a place with a standing one', () => {
+    // Four wheels of 20, folded so the last arbor sits almost over the drive.
+    let b = addMesh(emptyBench(20), ROOT, 0, 20);
+    b = addWheel(b, 1, 20);
+    b = addMesh(b, 1, 1, 20);
+    const first = b.arbors[1]!;
+    b = {
+      ...b,
+      arbors: b.arbors.map((a, i) =>
+        i === 2 ? { ...a, bearing: first.bearing + Math.PI - 0.2 } : a,
+      ),
+    };
+    const { clashes, support } = inspect(b);
+    expect(clashes).toEqual([]);
+    expect(support.get(b.arbors[2]!.id)).toBe('above');
+    expect(arborRoom(b)).toBeCloseTo(17.5, 9);
   });
 });
 

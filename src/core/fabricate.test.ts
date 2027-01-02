@@ -6,8 +6,8 @@ const cutting: Cutting = { module: 2, bore: 5, kerf: 0.2, thickness: 4 };
 const plan = {
   wheels: [12, 60, 12, 45, 127],
   arbors: [
-    { x: 0, y: 0, label: 'Drive' },
-    { x: 36, y: 0, label: '1' },
+    { x: 0, y: 0, reach: 7, label: 'Drive', hung: false },
+    { x: 36, y: 0, reach: 31, label: '1', hung: false },
   ],
 };
 
@@ -89,8 +89,49 @@ describe('files for making a machine', () => {
     expect(svg.match(/<circle/g)).toHaveLength(7);
   });
 
+  it('puts hung arbors in a second plate that lines up with the first', () => {
+    const [drive, one] = plan.arbors;
+    const svg = toSvg({ ...plan, arbors: [drive!, { ...one!, hung: true }] }, cutting);
+    const plates = svg
+      .split('<g>')
+      .slice(1)
+      .map((g) => {
+        const n = (k: string): number => Number(new RegExp(`${k}="([\\d.]+)"`).exec(g)![1]);
+        const [x, y] = [n(' x'), n(' y')];
+        const holes = [...g.matchAll(/cx="([\d.]+)" cy="([\d.]+)"/g)].map((m) => [
+          Number(m[1]) - x,
+          Number(m[2]) - y,
+        ]);
+        return { size: [n('width'), n('height')], holes, words: g };
+      });
+    expect(plates).toHaveLength(2);
+    const [low, high] = plates as [(typeof plates)[0], (typeof plates)[0]];
+    expect(low.words).toContain('Drive');
+    expect(high.words).not.toContain('Drive');
+    expect(high.size).toEqual(low.size);
+    // The arbor first, then four posts in the same places on both.
+    expect(low.holes).toHaveLength(5);
+    expect(high.holes).toHaveLength(5);
+    high.holes.slice(1).forEach((p, i) => {
+      expect(p[0]).toBeCloseTo(low.holes[i + 1]![0]!, 2);
+      expect(p[1]).toBeCloseTo(low.holes[i + 1]![1]!, 2);
+    });
+    expect(high.holes[0]![0]! - low.holes[0]![0]!).toBeCloseTo(72, 2);
+    // No post stands where a wheel turns.
+    const reach = [7 * 2, 31 * 2];
+    for (const post of low.holes.slice(1)) {
+      for (const [i, at] of [low.holes[0]!, high.holes[0]!].entries()) {
+        const gap = Math.hypot(post[0]! - at[0]!, post[1]! - at[1]!);
+        expect(gap).toBeGreaterThan(reach[i]! + cutting.bore / 2);
+      }
+    }
+  });
+
   it('writes valid XML whatever the labels say', () => {
-    const svg = toSvg({ wheels: [12], arbors: [{ x: 0, y: 0, label: 'In & <out>' }] }, cutting);
+    const svg = toSvg(
+      { wheels: [12], arbors: [{ x: 0, y: 0, reach: 7, label: 'In & <out>', hung: false }] },
+      cutting,
+    );
     expect(svg).toContain('>In &amp; &lt;out&gt;</text>');
   });
 
