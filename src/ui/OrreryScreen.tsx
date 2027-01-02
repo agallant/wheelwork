@@ -81,6 +81,8 @@ export function OrreryScreen() {
   const [left, setLeft] = useState<OrreryBody[]>([]);
   const [drifted, setDrifted] = useState(0);
   const [flat, setFlat] = useState(false);
+  /** What's in the date box while someone is using it. */
+  const [draft, setDraft] = useState<string | null>(null);
   const stage = useRef<StageHandle | null>(null);
   const show = useRef<Show | null>(null);
   const machine = useRef<OrreryScene | null>(null);
@@ -198,11 +200,16 @@ export function OrreryScreen() {
                   type="date"
                   min="1600-01-01"
                   max="2399-12-31"
-                  value={dateInput(jd)}
-                  onChange={(e) => {
-                    const t = Date.parse(`${e.currentTarget.value}T12:00:00Z`);
-                    if (!Number.isNaN(t)) turnTo(jdFromDate(new Date(t)));
+                  value={draft ?? dateInput(jd)}
+                  onFocus={() => setDraft(dateInput(jd))}
+                  onInput={(e) => {
+                    // A year arrives a digit at a time, so "2030" starts out as the year 2.
+                    const text = e.currentTarget.value;
+                    setDraft(text);
+                    const t = jdFromDate(new Date(`${text}T12:00:00Z`));
+                    if (t >= FIRST && t <= LAST) turnTo(t);
                   }}
+                  onBlur={() => setDraft(null)}
                 />
               </label>
             </div>
